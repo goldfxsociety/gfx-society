@@ -22,7 +22,7 @@ export function lineReviewerIds(line: IbLine, cfg: Config): string[] {
   return [...new Set(ids)];
 }
 
-const TITLES = { free: "Client application — FREE", vip: "Client application — VIP", ib: "IB registration (Sub-IB)" } as const;
+const TITLES = { free: "Free access application", vip: "VIP application", bm: "Black Mamba application", ib: "IB registration (Sub-IB)" } as const;
 
 export interface CardContext {
   target: IbLine | null;
@@ -64,8 +64,9 @@ export function cardText(app: Application, c: CardContext, cfg: Config): string 
   }
   if (flags.includes("upline_differs") && c.currentReferrerName) lines.push(`Note: current referring IB on record ay ${c.currentReferrerName}.`);
   if (flags.includes("screenshot_missing")) lines.push("Screenshot: hindi na-recover sa escalation. Humingi ng bago kung kailangan.");
-  if (app.type === "free") lines.push("Check sa sarili mong IB portal: registered at verified under you ba ang User ID na ito?");
+  if (app.type === "free") lines.push("Check sa sarili mong IB portal: registered at verified under you ba ang User ID na ito? Walang funds screenshot sa application na ito.");
   if (app.type === "vip") lines.push("Confirm lang kung $50 o more ang deposit o balance (above minimum). Huwag i-record ang amount.");
+  if (app.type === "bm") lines.push("Confirm na tumatakbo ang Black Mamba bot sa MT5 sa screenshot. Huwag i-record ang ibang account details.");
   if (app.type === "ib") lines.push("Confirm na sub-IB mo ito. Admin-only ang ACCM IB email (button sa baba).");
   return lines.join("\n").slice(0, 2000);
 }

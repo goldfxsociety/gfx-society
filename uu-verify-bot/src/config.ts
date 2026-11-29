@@ -19,6 +19,7 @@ export function loadConfig(env: Env): Config {
     "UNVERIFIED_ROLE_ID",
     "FREE_ROLE_ID",
     "VIP_ROLE_ID",
+    "BLACK_MAMBA_ROLE_ID",
     "SUB_IB_ROLE_ID",
     "VERIFY_CHANNEL_ID",
     "ADMIN_LOG_CHANNEL_ID",
@@ -30,6 +31,8 @@ export function loadConfig(env: Env): Config {
   if (coachMikeUserIds.length === 0 || coachMikeUserIds.some((r) => !SNOWFLAKE.test(r))) bad.push("COACH_MIKE_DISCORD_USER_IDS");
   const cat = (env.REVIEW_CATEGORY_ID ?? "").trim();
   if (cat && !SNOWFLAKE.test(cat)) bad.push("REVIEW_CATEGORY_ID");
+  const ben = (env.BEN_DISCORD_USER_ID ?? "").trim();
+  if (ben && !SNOWFLAKE.test(ben)) bad.push("BEN_DISCORD_USER_ID");
   if (!env.DISCORD_BOT_TOKEN) bad.push("DISCORD_BOT_TOKEN");
   if (!env.DISCORD_PUBLIC_KEY || !/^[0-9a-fA-F]{64}$/.test(env.DISCORD_PUBLIC_KEY)) bad.push("DISCORD_PUBLIC_KEY");
   if (!env.DB) bad.push("DB");
@@ -43,11 +46,13 @@ export function loadConfig(env: Env): Config {
     unverifiedRoleId: env.UNVERIFIED_ROLE_ID,
     freeRoleId: env.FREE_ROLE_ID,
     vipRoleId: env.VIP_ROLE_ID,
+    blackMambaRoleId: env.BLACK_MAMBA_ROLE_ID,
     subIbRoleId: env.SUB_IB_ROLE_ID,
     verifyChannelId: env.VERIFY_CHANNEL_ID,
     adminLogChannelId: env.ADMIN_LOG_CHANNEL_ID,
     reviewCategoryId: cat || null,
     coachMikeUserIds,
+    benUserId: (env.BEN_DISCORD_USER_ID ?? "").trim() || null,
     maxUploadBytes: Number.isFinite(max) && max > 0 ? max : 8 * 1024 * 1024,
     publicKey: env.DISCORD_PUBLIC_KEY,
     botToken: env.DISCORD_BOT_TOKEN,

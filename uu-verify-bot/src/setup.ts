@@ -142,7 +142,7 @@ export function layout(p: People): CategorySpec[] {
         {
           key: "verify",
           name: "verify",
-          topic: "Client ako o IB ako.",
+          topic: "Free access, VIP application, Black Mamba, o IB ako.",
           access: [everyone(VERIFY_ALLOW, SEND), role(ROLE.unverified, VERIFY_ALLOW, SEND), role(ROLE.free, VERIFY_ALLOW, SEND), role(ROLE.vip, VERIFY_ALLOW, SEND), bot()],
         },
       ],
@@ -158,7 +158,7 @@ export function layout(p: People): CategorySpec[] {
     },
     {
       name: "VIP",
-      access: hiddenBot,
+      access: [...hiddenBot, role(ROLE.subIb, VIEW)],
       channels: [
         // Live: voice channel '🔴 pro-indicator-live' (id 1573970781744922698, type 2) in VIP. Match by this name or by setup.out.json id; do not hardcode that id as the only lookup, and do not recreate a text #pro-indicator.
         // Risk line is posted once in this channel's text chat (not in the name, not as a topic, not pinned).
@@ -170,12 +170,14 @@ export function layout(p: People): CategorySpec[] {
             ...hidden,
             role(ROLE.free, "0", VIEW),
             role(ROLE.vip, VIP_VOICE_ALLOW, VIP_VOICE_DENY),
+            role(ROLE.subIb, VIP_VOICE_ALLOW, VIP_VOICE_DENY),
             role(ROLE.coach, STAFF_VOICE),
             role(ROLE.admin, STAFF_VOICE),
             botVoice(),
           ],
         },
-        { key: "ai_signals", name: "ai-signals", topic: SPEC_RISK_LINE, access: [...hidden, role(ROLE.vip, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
+        { key: "ai_signals", name: "ai-signals", topic: SPEC_RISK_LINE, access: [...hidden, role(ROLE.vip, READ), role(ROLE.subIb, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
+        { key: "pro_indicator_guide", name: "pro-indicator-guide", access: [...hidden, role(ROLE.vip, READ), role(ROLE.subIb, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
       ],
     },
     {

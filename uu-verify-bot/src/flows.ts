@@ -1,20 +1,22 @@
-/** Member-side flows: open the Client ako / IB ako modals, validate submissions, post review cards. */
+/** Member-side flows: open Free / VIP / Black Mamba / IB ako modals, validate submissions, post review cards. */
 import { attachmentsFromModal, checkAttachmentMeta, isDiscordCdnUrl, sniffImageType } from "./attachments";
 import { cardContext, extFor, LineCache, postCard } from "./cards";
 import { MSG, SPEC_TRANSFER, TRANSFER_OPTION_VALUE } from "./copy";
 import type { NewApplication } from "./db";
 import { type Deps, cdnFetch, displayName, HOURS_48, LIMITS, log, tierFromRoles } from "./deps";
 import {
+  bmModal,
   CID,
-  clientModal,
   deferEphemeral,
   ephemeral,
   firstValue,
+  freeModal,
   ibModal,
   MAX_LINES_IN_SELECT,
   modalValue,
   NO_MENTIONS,
   SELECT_MAX,
+  vipModal,
 } from "./payloads";
 import { inReverifyWindow } from "./time";
 import type { AppFlag, Attachment, Interaction, Tier, WaitCtx } from "./types";
@@ -22,26 +24,59 @@ import type { AppFlag, Attachment, Interaction, Tier, WaitCtx } from "./types";
 export const ACCM_USER_ID = /^\d{6}$/;
 export const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 
-function allowedTypes(tier: Tier, now: Date): Array<"free" | "vip"> | string {
-  if (tier === "unverified") return ["free"]; // FREE before VIP
-  if (tier === "free") return ["vip"];
-  return inReverifyWindow(now) ? ["vip"] : MSG.alreadyVip; // VIP reverify only in the 7 days before the 1st
+/** Stale Client ako button / /verify-client: never open the old combined modal. */
+export function staleClient(): unknown {
+  return ephemeral(MSG.staleClient);
 }
 
-/** Client ako button (or /verify-client with a chosen IB). */
-export async function openClient(i: Interaction, deps: Deps, fixedLineId: number | null = null): Promise<unknown> {
+async function loadLineModal(i: Interaction, deps: Deps, fixedLineId: number | null, tooManyMsg: string) {
+  const { cfg, db } = deps;
+  if (i.channel_id !== cfg.verifyChannelId) return { error: ephemeral(MSG.wrongChannel(cfg.verifyChannelId)) };
+  const userId = i.member!.user!.id;
+  if (await db.pendingFor(userId)) return { error: ephemeral(MSG.pending) };
+  const lines = await db.activeLines();
+  if (!fixedLineId && lines.length > MAX_LINES_IN_SELECT) return { error: ephemeral(tooManyMsg) };
+  if (fixedLineId && !lines.some((l) => l.id === fixedLineId)) return { error: ephemeral(MSG.lineGone) };
+  const member = await db.getMember(userId);
+  return {
+    lines,
+    defaultLineId: member?.referring_ib_line_id ?? null,
+    prefillAccm: member?.accm_user_id ?? null,
+    fixedLineId,
+    member,
+    userId,
+    tier: tierFromRoles(i.member?.roles, cfg),
+  };
+}
+
+/** Free access button (or /verify-free with a chosen IB). */
+export async function openFree(i: Interaction, deps: Deps, fixedLineId: number | null = null): Promise<unknown> {
+  const loaded = await loadLineModal(i, deps, fixedLineId, MSG.tooManyLinesFree);
+  if ("error" in loaded) return loaded.error;
+  if (loaded.tier !== "unverified") return ephemeral(MSG.alreadyFree);
+  return freeModal(loaded);
+}
+
+/** VIP application button (or /verify-vip with a chosen IB). */
+export async function openVip(i: Interaction, deps: Deps, fixedLineId: number | null = null): Promise<unknown> {
+  const loaded = await loadLineModal(i, deps, fixedLineId, MSG.tooManyLinesVip);
+  if ("error" in loaded) return loaded.error;
+  if (loaded.tier === "unverified") return ephemeral(MSG.freeFirst);
+  if (loaded.tier === "vip" && !inReverifyWindow(deps.now())) return ephemeral(MSG.alreadyVip);
+  return vipModal(loaded);
+}
+
+/** Black Mamba button (or /verify-bm). Routes to the existing referring IB on submit. */
+export async function openBm(i: Interaction, deps: Deps): Promise<unknown> {
   const { cfg, db } = deps;
   if (i.channel_id !== cfg.verifyChannelId) return ephemeral(MSG.wrongChannel(cfg.verifyChannelId));
   const userId = i.member!.user!.id;
   if (await db.pendingFor(userId)) return ephemeral(MSG.pending);
   const tier = tierFromRoles(i.member?.roles, cfg);
-  const allowed = allowedTypes(tier, deps.now());
-  if (typeof allowed === "string") return ephemeral(allowed);
-  const lines = await db.activeLines();
-  if (!fixedLineId && lines.length > MAX_LINES_IN_SELECT) return ephemeral(MSG.tooManyLinesClient);
-  if (fixedLineId && !lines.some((l) => l.id === fixedLineId)) return ephemeral(MSG.lineGone);
-  const member = tier === "unverified" ? null : await db.getMember(userId);
-  return clientModal({ allowed, lines, defaultLineId: member?.referring_ib_line_id ?? null, prefillAccm: member?.accm_user_id ?? null, fixedLineId });
+  if (tier === "unverified") return ephemeral(MSG.freeFirstBm);
+  if (i.member?.roles?.includes(cfg.blackMambaRoleId)) return ephemeral(MSG.alreadyBm);
+  const member = await db.getMember(userId);
+  return bmModal({ prefillAccm: member?.accm_user_id ?? null });
 }
 
 /** IB ako button (or /verify-ib with a chosen upline). */
@@ -134,6 +169,64 @@ export function submitClient(i: Interaction, deps: Deps, ctx: WaitCtx): unknown 
   return deferEphemeral();
 }
 
+
+export function submitFree(i: Interaction, deps: Deps, ctx: WaitCtx): unknown {
+  const { cfg } = deps;
+  const comps = i.data?.components;
+  const accm = String(firstValue(modalValue(comps, CID.fAccm)) ?? "").trim();
+  if (!ACCM_USER_ID.test(accm)) return ephemeral(MSG.badUserId);
+  const tier = tierFromRoles(i.member?.roles, cfg);
+  if (tier !== "unverified") return ephemeral(MSG.alreadyFree);
+  const fixed = fixedFrom(i.data?.custom_id, CID.freeSubmit);
+  const lineRaw = fixed !== null ? String(fixed) : firstValue(modalValue(comps, CID.fLine));
+  if (lineRaw === TRANSFER_OPTION_VALUE) return transferNow(i, deps, ctx, accm, "free");
+  if (!lineRaw || !/^\d{1,10}$/.test(lineRaw)) return ephemeral(MSG.pickLine);
+  ctx.waitUntil(processClient(i, { accm, type: "free", lineId: Number(lineRaw), tier, att: null, maxBytes: 0, maxMb: 0 }, deps));
+  return deferEphemeral();
+}
+
+export function submitVip(i: Interaction, deps: Deps, ctx: WaitCtx): unknown {
+  const { cfg } = deps;
+  const comps = i.data?.components;
+  const accm = String(firstValue(modalValue(comps, CID.fAccm)) ?? "").trim();
+  if (!ACCM_USER_ID.test(accm)) return ephemeral(MSG.badUserId);
+  const tier = tierFromRoles(i.member?.roles, cfg);
+  if (tier === "unverified") return ephemeral(MSG.freeFirst);
+  if (tier === "vip" && !inReverifyWindow(deps.now())) return ephemeral(MSG.alreadyVip);
+  const fixed = fixedFrom(i.data?.custom_id, CID.vipSubmit);
+  const lineRaw = fixed !== null ? String(fixed) : firstValue(modalValue(comps, CID.fLine));
+  if (lineRaw === TRANSFER_OPTION_VALUE) return transferNow(i, deps, ctx, accm, "vip");
+  if (!lineRaw || !/^\d{1,10}$/.test(lineRaw)) return ephemeral(MSG.pickLine);
+  const maxBytes = Math.min(cfg.maxUploadBytes, i.attachment_size_limit ?? Number.POSITIVE_INFINITY);
+  const maxMb = Math.floor(maxBytes / (1024 * 1024));
+  const atts = attachmentsFromModal(comps as never, i.data?.resolved?.attachments, CID.fShot);
+  const check = checkAttachmentMeta(atts, maxBytes);
+  if (!check.ok) return ephemeral(check.reason === "missing" ? MSG.noFile : MSG.badFile(maxMb));
+  const att = atts[0]!;
+  if (!isDiscordCdnUrl(att.url)) return ephemeral(MSG.error);
+  ctx.waitUntil(processClient(i, { accm, type: "vip", lineId: Number(lineRaw), tier, att, maxBytes, maxMb }, deps));
+  return deferEphemeral();
+}
+
+export function submitBm(i: Interaction, deps: Deps, ctx: WaitCtx): unknown {
+  const { cfg } = deps;
+  const comps = i.data?.components;
+  const accm = String(firstValue(modalValue(comps, CID.fAccm)) ?? "").trim();
+  if (!ACCM_USER_ID.test(accm)) return ephemeral(MSG.badUserId);
+  const tier = tierFromRoles(i.member?.roles, cfg);
+  if (tier === "unverified") return ephemeral(MSG.freeFirstBm);
+  if (i.member?.roles?.includes(cfg.blackMambaRoleId)) return ephemeral(MSG.alreadyBm);
+  const maxBytes = Math.min(cfg.maxUploadBytes, i.attachment_size_limit ?? Number.POSITIVE_INFINITY);
+  const maxMb = Math.floor(maxBytes / (1024 * 1024));
+  const atts = attachmentsFromModal(comps as never, i.data?.resolved?.attachments, CID.fShot);
+  const check = checkAttachmentMeta(atts, maxBytes);
+  if (!check.ok) return ephemeral(check.reason === "missing" ? MSG.noFile : MSG.badFile(maxMb));
+  const att = atts[0]!;
+  if (!isDiscordCdnUrl(att.url)) return ephemeral(MSG.error);
+  ctx.waitUntil(processBm(i, { accm, att, maxBytes, maxMb }, deps));
+  return deferEphemeral();
+}
+
 export function submitIb(i: Interaction, deps: Deps, ctx: WaitCtx): unknown {
   const comps = i.data?.components;
   const email = String(firstValue(modalValue(comps, CID.fEmail)) ?? "")
@@ -159,7 +252,7 @@ async function gate(deps: Deps, userId: string): Promise<string | null> {
 
 async function processClient(
   i: Interaction,
-  x: { accm: string; type: "free" | "vip"; lineId: number; tier: Tier; att: Attachment; maxBytes: number; maxMb: number },
+  x: { accm: string; type: "free" | "vip"; lineId: number; tier: Tier; att: Attachment | null; maxBytes: number; maxMb: number },
   deps: Deps,
 ): Promise<void> {
   const { db, discord } = deps;
@@ -178,7 +271,7 @@ async function processClient(
       flags.push("returning");
       await db.setTier(userId, "unverified", deps.now().toISOString());
     }
-    const image = await downloadImage(deps, x.att.url, x.maxBytes);
+    const image = x.att ? await downloadImage(deps, x.att.url, x.maxBytes) : null;
     const nowIso = deps.now().toISOString();
     const row: NewApplication = {
       id: i.id,
@@ -199,6 +292,52 @@ async function processClient(
   } catch (e) {
     if (e instanceof BadFile) return void (await reply(MSG.badFile(x.maxMb)));
     log("client submission failed", e);
+    await reply(MSG.error);
+  }
+}
+
+
+async function processBm(
+  i: Interaction,
+  x: { accm: string; att: Attachment; maxBytes: number; maxMb: number },
+  deps: Deps,
+): Promise<void> {
+  const { cfg, db, discord } = deps;
+  const userId = i.member!.user!.id;
+  const reply = (content: string) => discord.editOriginal(i.token, { content, allowed_mentions: NO_MENTIONS }).catch((e) => log("edit ack failed", e));
+  try {
+    const blocked = await gate(deps, userId);
+    if (blocked) return void (await reply(blocked));
+    const member = await db.getMember(userId);
+    let line = member?.referring_ib_line_id !== null && member?.referring_ib_line_id !== undefined ? await db.getLine(member.referring_ib_line_id) : null;
+    if (!line || !line.active || !line.review_channel_id) {
+      // FREE but no referring line on record: Admin review in Ben's #review-ben.
+      line = cfg.benUserId ? await db.activeLineByUser(cfg.benUserId) : null;
+    }
+    if (!line || !line.active || !line.review_channel_id) return void (await reply(MSG.error));
+    const flags: AppFlag[] = [];
+    if (await db.accmUsedByOther(x.accm, userId)) flags.push("dup_user_id");
+    const image = await downloadImage(deps, x.att.url, x.maxBytes);
+    const nowIso = deps.now().toISOString();
+    const row: NewApplication = {
+      id: i.id,
+      applicantId: userId,
+      applicantName: displayName(i.member),
+      type: "bm",
+      accmUserId: x.accm,
+      accmIbEmail: null,
+      targetLineId: line.id,
+      reviewerLineId: line.id,
+      reviewChannelId: line.review_channel_id,
+      status: "pending",
+      flags,
+      createdAt: nowIso,
+      escalateAfterAt: new Date(deps.now().getTime() + HOURS_48).toISOString(),
+    };
+    await createAndPost(deps, row, image, reply);
+  } catch (e) {
+    if (e instanceof BadFile) return void (await reply(MSG.badFile(x.maxMb)));
+    log("bm submission failed", e);
     await reply(MSG.error);
   }
 }

@@ -69,3 +69,17 @@ describe("D1 migration 0001 + verify + revert", () => {
     ]);
   });
 });
+
+
+describe("D1 migration 0002 Black Mamba type", () => {
+  it("every 0002 verify check is ok and type bm can be inserted", () => {
+    const d = new TestD1();
+    const r = results(d, "sql/0002_verify.sql");
+    expect(r.filter((x) => x.result !== "ok")).toEqual([]);
+    d.sqlite.exec(`INSERT INTO applications (id, applicant_discord_id, type, accm_user_id, status) VALUES ('700000000000000801', '${IDS.member}', 'bm', '123456', 'pending')`);
+    expect(d.one<{ type: string }>("SELECT type FROM applications WHERE id = '700000000000000801'").type).toBe("bm");
+    const bad = (sql: string) => expect(() => d.sqlite.exec(sql)).toThrow();
+    bad(`INSERT INTO applications (id, applicant_discord_id, type, accm_user_id) VALUES ('700000000000000802', '${IDS.member2}', 'gold', '123456')`);
+    bad(`INSERT INTO applications (id, applicant_discord_id, type, accm_user_id, vip_above_min) VALUES ('700000000000000803', '${IDS.member2}', 'bm', '123456', 'yes')`);
+  });
+});

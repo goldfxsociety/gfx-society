@@ -79,8 +79,8 @@ describe("IB ako: new IB", () => {
     // ib_lines row: active, upline GFX, in the dropdown immediately
     const line = w.d1.one<IbLine>("SELECT * FROM ib_lines WHERE discord_user_id = ?", IDS.member);
     expect(line).toMatchObject({ display_name: "Juan IB", slug: "juan-ib", upline_line_id: 2, active: 1, is_seed: 0, accm_ib_email: EMAIL, role_id: w.fake.createdRoles[0]!.id, review_channel_id: ch.id });
-    const modal = await run(w, button(CID.client, IDS.member2, []));
-    expect(modal.data.components[3].component.options.map((o: any) => o.label)).toContain("Juan IB");
+    const modal = await run(w, button(CID.free, IDS.member2, []));
+    expect(modal.data.components[2].component.options.map((o: any) => o.label)).toContain("Juan IB");
     expect(JSON.stringify(modal)).not.toContain(EMAIL);
     // roles: Sub-IB + FREE + upline's line tag; Unverified removed
     expect(w.fake.members.get(IDS.member)?.sort()).toEqual([subIbRole, freeRole, IDS.lineGfxRole].sort());

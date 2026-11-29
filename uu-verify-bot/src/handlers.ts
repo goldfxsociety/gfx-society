@@ -4,8 +4,8 @@
  */
 import { MSG, SPEC_TRANSFER, TRANSFER_OPTION_VALUE, denyReasonText } from "./copy";
 import { type Deps, log } from "./deps";
-import { openClient, openIb, submitClient, submitIb, transferNow } from "./flows";
-import { autocompleteChoices, CID, deferEphemeral, deferUpdate, denyModal, ephemeral, firstValue, modalValue, NO_MENTIONS, parseReviewId } from "./payloads";
+import { openBm, openFree, openIb, openVip, staleClient, submitBm, submitClient, submitFree, submitIb, submitVip, transferNow } from "./flows";
+import { autocompleteChoices, CID, deferEphemeral, deferUpdate, denyModal, ephemeral, firstValue, modalValue, NO_MENTIONS, parseReviewId, startPicker, startPickReply } from "./payloads";
 import { checkReviewer, runApprove, runDeny, validDenyCode, viewEmail } from "./review";
 import { type Interaction, InteractionType, type WaitCtx } from "./types";
 
@@ -41,14 +41,19 @@ async function onCommand(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<unkn
     ctx.waitUntil(runStatus(i, deps));
     return deferEphemeral();
   }
-  if (name === "verify-client" || name === "verify-ib") {
+  if (name === "verify-client") return staleClient();
+  if (name === "verify-bm") return openBm(i, deps);
+  if (name === "verify-free" || name === "verify-vip" || name === "verify-ib") {
     const raw = String(i.data?.options?.[0]?.value ?? "");
-    if (name === "verify-client" && raw === TRANSFER_OPTION_VALUE) {
+    const kind = name === "verify-ib" ? "ib" : name === "verify-vip" ? "vip" : "free";
+    if (kind !== "ib" && raw === TRANSFER_OPTION_VALUE) {
       if (i.channel_id !== deps.cfg.verifyChannelId) return ephemeral(MSG.wrongChannel(deps.cfg.verifyChannelId));
-      return transferNow(i, deps, ctx, null, "free");
+      return transferNow(i, deps, ctx, null, kind);
     }
     if (!/^\d{1,10}$/.test(raw)) return ephemeral(MSG.pickLine);
-    return name === "verify-client" ? openClient(i, deps, Number(raw)) : openIb(i, deps, Number(raw));
+    if (kind === "ib") return openIb(i, deps, Number(raw));
+    if (kind === "vip") return openVip(i, deps, Number(raw));
+    return openFree(i, deps, Number(raw));
   }
   return ephemeral(MSG.error);
 }
@@ -56,13 +61,21 @@ async function onCommand(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<unkn
 async function onAutocomplete(i: Interaction, deps: Deps): Promise<unknown> {
   const focused = i.data?.options?.find((o) => o.focused);
   const lines = await deps.db.activeLines();
-  return autocompleteChoices(lines, String(focused?.value ?? ""), i.data?.name === "verify-client");
+  return autocompleteChoices(lines, String(focused?.value ?? ""), i.data?.name === "verify-free" || i.data?.name === "verify-vip");
 }
 
 async function onComponent(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<unknown> {
   const cid = i.data?.custom_id;
-  if (cid === CID.client) return openClient(i, deps);
+  if (cid === CID.client) return staleClient();
+  if (cid === CID.free) return openFree(i, deps);
+  if (cid === CID.vip) return openVip(i, deps);
+  if (cid === CID.bm) return openBm(i, deps);
   if (cid === CID.ib) return openIb(i, deps);
+  if (cid === CID.start) {
+    if (i.channel_id !== deps.cfg.verifyChannelId) return ephemeral(MSG.wrongChannel(deps.cfg.verifyChannelId));
+    return startPicker();
+  }
+  if (cid === CID.startPick) return startPickReply(i.data?.values?.[0] ?? "");
   const r = parseReviewId(cid);
   if (!r || r.action === "denyModal") return ephemeral(MSG.error);
   if (r.action === "email") {
@@ -79,6 +92,9 @@ async function onComponent(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<un
 async function onModal(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<unknown> {
   const cid = i.data?.custom_id ?? "";
   if (cid === CID.clientSubmit || cid.startsWith(`${CID.clientSubmit}:`)) return submitClient(i, deps, ctx);
+  if (cid === CID.freeSubmit || cid.startsWith(`${CID.freeSubmit}:`)) return submitFree(i, deps, ctx);
+  if (cid === CID.vipSubmit || cid.startsWith(`${CID.vipSubmit}:`)) return submitVip(i, deps, ctx);
+  if (cid === CID.bmSubmit) return submitBm(i, deps, ctx);
   if (cid === CID.ibSubmit || cid.startsWith(`${CID.ibSubmit}:`)) return submitIb(i, deps, ctx);
   const r = parseReviewId(cid);
   if (r?.action !== "denyModal") return ephemeral(MSG.error);
