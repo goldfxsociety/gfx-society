@@ -54,8 +54,8 @@ export const JOIN_COPY = {
   helpSummary: "May problema?", // simplicity spec §2 / App. C: muted help grouped under one expander
   consentRequired: "I-tick muna ang consent box para ma-check namin ang email mo.", // existing
   /** no_match: neutral, identical for "not on the list" and "pending import" (ACCM-first gate spec v2 §2 E, AC9). */
-  notVerified: "Iche-check pa namin. I-submit ang request para ma-review.",
-  /** E no-match: muted link to /accm?step=register. */
+  notVerified: "Iche-check pa namin. Pag na-move ka na under GFX, bubukas ito pag nag-log in ka ulit.",
+  /** E no-match: muted link to the landing Register path. */
   registerLink: "Wala pang account? Mag-register →",
   unverifiedEmail:
     "I-confirm muna ang email ng Academy account mo. Check your inbox (pati Spam o Promotions) para sa confirmation link, tapos subukan ulit.", // Design approved 11 Nov
@@ -92,7 +92,7 @@ export const JOIN_COPY_EN = {
   accmLink: "About ACCM",
   helpSummary: "Having trouble?",
   consentRequired: "Tick the consent box first so we can check your email.",
-  notVerified: "We're still checking. Submit a request for review.",
+  notVerified: "We're still checking. Once you have been moved under GFX, this will open when you log in again.",
   registerLink: "No account yet? Register →",
   unverifiedEmail:
     "Confirm your Academy account email first. Check your inbox (including Spam or Promotions) for the confirmation link, then try again.",

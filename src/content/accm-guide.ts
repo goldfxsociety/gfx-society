@@ -148,4 +148,4 @@ export const CODE_CHIP_UI = {
 export const ACCM_DISCORD_ID = "discord";
 /** Academy lesson help link (P3-13): deep-links to the Discord prep on /accm. Same label on every lesson. */
 export const LESSON_DISCORD_LINK = "Paano sumali sa Universe Unlimited Discord →";
-export const LESSON_DISCORD_HREF = `/accm#${ACCM_DISCORD_ID}` as const;
+export const LESSON_DISCORD_HREF = `/#${ACCM_DISCORD_ID}` as const;

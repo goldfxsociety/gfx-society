@@ -67,6 +67,9 @@ const nextConfig: NextConfig = {
     return [
       ...SHORT_LINKS.map((l) => ({ ...l, permanent: false as const })),
       ...RENAMED_LESSONS.map((l) => ({ ...l, statusCode: 301 as const })),
+      // Funnel simplify v3: fork + ?step= pages collapse to the landings. /accm/transfer is not matched.
+      { source: "/accm", destination: "/", permanent: true },
+      { source: "/en/accm", destination: "/en", permanent: true },
     ];
   },
   poweredByHeader: false,

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * ACCM-first gate (spec §2 D): `expanded` = always open, no toggle (/accm?step=transfer and E no-match).
  * `goldMailto` only on /accm?step=transfer, where the mailto is that screen's one gold (outline inside /system/join).
  */
-export function TransferHelp({ lang = "tl", expanded = false, goldMailto = false }: { lang?: "tl" | "en"; expanded?: boolean; goldMailto?: boolean }) {
+export function TransferHelp({ lang = "tl", expanded = false, goldMailto = false, mailtoLabel, copyLabel }: { lang?: "tl" | "en"; expanded?: boolean; goldMailto?: boolean; mailtoLabel?: string; copyLabel?: string }) {
   const T = lang === "en" ? TRANSFER_COPY_EN : TRANSFER_COPY;
   const [toggled, setOpen] = useState(false);
   const open = expanded || toggled;
@@ -60,12 +60,12 @@ export function TransferHelp({ lang = "tl", expanded = false, goldMailto = false
           <p className="text-xs text-muted-foreground">{T.caption}</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             {goldMailto && (
-              <a href={TPL.mailto} className={cn(buttonVariants({ variant: "default" }), "h-11 w-full sm:w-auto")}>
-                {T.mailtoLabel}
+              <a href={TPL.mailto} className={cn(buttonVariants({ variant: "default" }), "h-12 w-full sm:w-auto")}>
+                {mailtoLabel ?? T.mailtoLabel}
               </a>
             )}
-            <button type="button" onClick={copy} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:w-auto")}>
-              {T.copy}
+            <button type="button" onClick={copy} className={cn(buttonVariants({ variant: "outline" }), goldMailto ? "h-12 w-full sm:w-auto" : "h-11 w-full sm:w-auto")}>
+              {copyLabel ?? T.copy}
             </button>
             {!goldMailto && (
               <a href={TPL.mailto} className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:w-auto")}>

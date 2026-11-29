@@ -30,17 +30,20 @@ type Props = {
   mailerCanSend?: boolean;
   /** "en" on /en/system/join: same logic and actions, English copy (simplicity spec v2). */
   lang?: "tl" | "en";
+  /** Server already ran the allowlist check (consent on file); start on the no-match UI. */
+  autoNoMatch?: boolean;
+  autoError?: "rate_limited" | "error" | "unverified_email" | null;
 };
 
 const copyFor = (lang: "tl" | "en") =>
   lang === "en"
-    ? { C: JOIN_COPY_EN, R: REQUEST_COPY_EN, base: "/en/system/join" as JoinBase, accm: "/en/accm" }
-    : { C: JOIN_COPY, R: REQUEST_COPY, base: "/system/join" as JoinBase, accm: "/accm" };
+    ? { C: JOIN_COPY_EN, R: REQUEST_COPY_EN, base: "/en/system/join" as JoinBase, accm: "/en" }
+    : { C: JOIN_COPY, R: REQUEST_COPY, base: "/system/join" as JoinBase, accm: "/" };
 
 const link = "inline-flex min-h-11 items-center self-start py-2 text-left text-sm underline";
 
 /** Logged-in, not-yet-member: consent + verify, then (no_match) the request form and the optional help. */
-export function JoinForm({ next, consentRecorded, academyEmail, request, mailerCanSend = false, lang = "tl" }: Props) {
+export function JoinForm({ next, consentRecorded, academyEmail, request, mailerCanSend = false, lang = "tl", autoNoMatch = false, autoError = null }: Props) {
   const { C, R, base, accm } = copyFor(lang);
   const [verify, verifyAction, verifying] = useActionState<JoinState, FormData>(joinConsent, { result: "idle" });
   const [sent, requestAction, sending] = useActionState<RequestState, FormData>(submitAccessRequest, { result: "idle" });
@@ -51,17 +54,18 @@ export function JoinForm({ next, consentRecorded, academyEmail, request, mailerC
 
   const submitted = sent.result === "pending" || sent.result === "awaiting_email_confirm";
   const active = !submitted && request && request.status !== "matched" ? request : null;
-  const noMatch = verify.result === "no_match" || Boolean(active) || submitted || sent.result !== "idle";
+  const noMatch = autoNoMatch || verify.result === "no_match" || Boolean(active) || submitted || sent.result !== "idle";
   // ACCM-first gate (spec §2 E): on no_match the request form is open right away (its Submit is the one gold);
   // an active request shows its status and an "update" toggle. None while a request is waiting.
   const showForm = noMatch && !submitted && (formOpen || !active);
   const showVerify = !(noMatch && (showForm || active || submitted));
 
+  const verifyResult = verify.result !== "idle" ? verify.result : autoError;
   const verifyMsg =
-    verify.result === "consent_required" ? C.consentRequired
-    : verify.result === "unverified_email" ? C.unverifiedEmail
-    : verify.result === "rate_limited" ? C.rateLimited
-    : verify.result === "error" ? C.error
+    verifyResult === "consent_required" ? C.consentRequired
+    : verifyResult === "unverified_email" ? C.unverifiedEmail
+    : verifyResult === "rate_limited" ? C.rateLimited
+    : verifyResult === "error" ? C.error
     : null;
 
   return (
@@ -138,7 +142,7 @@ export function JoinForm({ next, consentRecorded, academyEmail, request, mailerC
             <>
               {/* Spec §2 D/E: Transfer is visible (always expanded) on no_match; mailto stays outline here. */}
               <TransferHelp lang={lang} expanded />
-              <Link href={`${accm}?step=register`} className={`${link} text-muted-foreground`}>
+              <Link href={accm} className={`${link} text-muted-foreground`}>
                 {C.registerLink}
               </Link>
             </>

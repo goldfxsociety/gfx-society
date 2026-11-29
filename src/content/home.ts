@@ -1,8 +1,10 @@
-/** A. Home hero, not Linked (accm-first-gate-spec.md v2 §2 A). The H1 is the one approved ACCM H1 (Ben D1). */
+/** Non-Linked home hero. Strings live in content/landing.ts (funnel simplify v3); this re-exports them for existing imports. */
+import { LANDING_COPY } from "@/content/landing";
+
 export const HOME_HERO = {
-  eyebrow: "GFX Society",
-  h1: "Mag-register sa ACCM under GFX para ma-unlock ang Academy.",
-  body: "Bago ka mag-aral, mag-register sa link namin o i-transfer ang account mo sa GFX.",
-  gold: "May ACCM account ka na ba?",
-  login: "Member ka na? Log in →",
+  eyebrow: LANDING_COPY.eyebrow,
+  h1: LANDING_COPY.h1,
+  body: LANDING_COPY.lead,
+  gold: LANDING_COPY.register,
+  login: LANDING_COPY.login,
 } as const;

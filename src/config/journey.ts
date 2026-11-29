@@ -2,7 +2,7 @@ import { partners } from "@/config/partners";
 
 /** Flip to false to send every "Next step" CTA to /broker while /accm isn't live (fallback). */
 export const ACCM_PAGE_LIVE = true;
-export const NEXT_STEP_HREF = ACCM_PAGE_LIVE ? "/accm" : "/broker";
+export const NEXT_STEP_HREF = ACCM_PAGE_LIVE ? "/" : "/broker";
 
 /** Discord invite (Universe Unlimited). Used on /accm and the member-home Signals card. Null = hide every invite button / Signals link. */
 export const DISCORD_INVITE_URL: string | null =
