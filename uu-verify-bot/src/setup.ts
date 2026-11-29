@@ -1,8 +1,10 @@
 /**
  * Server setup planner (pure + an injectable executor), used by scripts/setup-server.ts and unit tests.
  * Creates the spec roles/channels from scratch, matches anything that already exists by name or by id from
- * a previous setup.out.json (idempotent), leaves Discord's default categories/channels and the bot's managed
- * role in place, and locks the defaults by denying View Channel to @everyone and Unverified (bot keep-View).
+ * a previous setup.out.json (idempotent). The gfx line role's canonical name is 'Line: Ben';
+ * a leftover 'Line: GFX' is reused as the same role and is not renamed. Leaves Discord's
+ * default categories/channels and the bot's managed role in place, and locks the defaults
+ * by denying View Channel to @everyone and Unverified (bot keep-View).
  * Hidden categories always include a bot allow (View + Manage Channels) so the bot can still see them after
  * @everyone is denied View. When overwrites are applied one-by-one, the bot allow is written first and the
  * @everyone deny last, so the bot never loses View mid-run (denying @everyone first caused 403/50001 while
@@ -31,11 +33,53 @@ export const ROLE = {
   coach: "Coach",
   admin: "Admin / Mod",
   lineCoachMike: "Line: Coach Mike",
-  lineGfx: "Line: GFX",
+  lineGfx: "Line: Ben",
 } as const;
 export const BASE_ROLES: string[] = Object.values(ROLE);
 /** Roles the bot assigns or removes at runtime (must sit BELOW the bot's managed role). */
 export const BOT_MANAGED_ROLES: string[] = [ROLE.unverified, ROLE.free, ROLE.vip, ROLE.subIb, ROLE.coach, ROLE.admin, ROLE.lineCoachMike, ROLE.lineGfx];
+/** Legacy Discord names still treated as the same role. gfx line only; setup does not rename live roles or create a second one. */
+export const ROLE_ALIASES: Record<string, readonly string[]> = {
+  [ROLE.lineGfx]: ["Line: GFX"],
+};
+
+function namesForRole(canonical: string): string[] {
+  return [canonical, ...(ROLE_ALIASES[canonical] ?? [])];
+}
+
+function isBotManagedRoleName(name: string): boolean {
+  return BOT_MANAGED_ROLES.includes(name) || Object.values(ROLE_ALIASES).some((aliases) => aliases.includes(name));
+}
+
+function priorIdForRole(canonical: string, prior: Record<string, string>): string | undefined {
+  for (const key of namesForRole(canonical)) {
+    if (prior[key]) return prior[key];
+  }
+  return undefined;
+}
+
+/** Saved setup.out.json id first, then the canonical name, then any legacy alias. */
+function matchExistingRole(
+  canonical: string,
+  roleByName: Map<string, GuildRole>,
+  roleById: Map<string, GuildRole>,
+  prior: Record<string, string>,
+): { role?: GuildRole; duplicates: GuildRole[] } {
+  const savedId = priorIdForRole(canonical, prior);
+  const saved = savedId ? roleById.get(savedId) : undefined;
+  const exact = roleByName.get(canonical);
+  const aliasHits = (ROLE_ALIASES[canonical] ?? []).map((alias) => roleByName.get(alias)).filter((r): r is GuildRole => !!r);
+  const role = saved ?? exact ?? aliasHits[0];
+  const seen = new Set<string>();
+  const all: GuildRole[] = [];
+  for (const r of [saved, exact, ...aliasHits]) {
+    if (r && !seen.has(r.id)) {
+      seen.add(r.id);
+      all.push(r);
+    }
+  }
+  return { role, duplicates: all.filter((r) => r.id !== role?.id) };
+}
 
 export const ChannelType = { TEXT: 0, VOICE: 2, CATEGORY: 4 } as const;
 
@@ -98,7 +142,7 @@ export function layout(p: People): CategorySpec[] {
         {
           key: "verify",
           name: "verify",
-          topic: "Client ako o IB ako.",
+          topic: "Free access, VIP application, Black Mamba, o IB ako.",
           access: [everyone(VERIFY_ALLOW, SEND), role(ROLE.unverified, VERIFY_ALLOW, SEND), role(ROLE.free, VERIFY_ALLOW, SEND), role(ROLE.vip, VERIFY_ALLOW, SEND), bot()],
         },
       ],
@@ -114,7 +158,7 @@ export function layout(p: People): CategorySpec[] {
     },
     {
       name: "VIP",
-      access: hiddenBot,
+      access: [...hiddenBot, role(ROLE.subIb, VIEW)],
       channels: [
         // Live: voice channel '🔴 pro-indicator-live' (id 1573970781744922698, type 2) in VIP. Match by this name or by setup.out.json id; do not hardcode that id as the only lookup, and do not recreate a text #pro-indicator.
         // Risk line is posted once in this channel's text chat (not in the name, not as a topic, not pinned).
@@ -126,12 +170,14 @@ export function layout(p: People): CategorySpec[] {
             ...hidden,
             role(ROLE.free, "0", VIEW),
             role(ROLE.vip, VIP_VOICE_ALLOW, VIP_VOICE_DENY),
+            role(ROLE.subIb, VIP_VOICE_ALLOW, VIP_VOICE_DENY),
             role(ROLE.coach, STAFF_VOICE),
             role(ROLE.admin, STAFF_VOICE),
             botVoice(),
           ],
         },
-        { key: "ai_signals", name: "ai-signals", topic: SPEC_RISK_LINE, access: [...hidden, role(ROLE.vip, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
+        { key: "ai_signals", name: "ai-signals", topic: SPEC_RISK_LINE, access: [...hidden, role(ROLE.vip, READ), role(ROLE.subIb, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
+        { key: "pro_indicator_guide", name: "pro-indicator-guide", access: [...hidden, role(ROLE.vip, READ), role(ROLE.subIb, READ), role(ROLE.coach, WRITE), role(ROLE.admin, WRITE), bot()] },
       ],
     },
     {
@@ -184,6 +230,7 @@ export interface SetupIds extends People {
 export interface PriorSetupIds {
   categoryIds?: Record<string, string>;
   channelIds?: Record<string, string>;
+  roleIds?: Record<string, string>;
 }
 
 export interface RiskLinePlan {
@@ -233,7 +280,7 @@ export function botRole(roles: GuildRole[], botUserId: string): GuildRole | unde
 export function roleOrderWarnings(roles: GuildRole[], botUserId: string): string[] {
   const b = botRole(roles, botUserId);
   if (!b) return ["WARNING: the bot's managed role ('UU Bot') was not found. Is the bot in the server?"];
-  const blocked = roles.filter((r) => BOT_MANAGED_ROLES.includes(r.name) && r.position >= b.position).map((r) => r.name);
+  const blocked = roles.filter((r) => isBotManagedRoleName(r.name) && r.position >= b.position).map((r) => r.name);
   if (blocked.length === 0) return [];
   return [
     `WARNING: '${b.name}' sits below role(s) the bot must assign: ${blocked.join(", ")}. ` +
@@ -241,8 +288,14 @@ export function roleOrderWarnings(roles: GuildRole[], botUserId: string): string
   ];
 }
 
+/** Role-order notes are planned from the current listing, then recomputed after apply. */
+function isPlanRoleOrderWarning(w: string): boolean {
+  return w.startsWith("WARNING: the bot's managed role (") || w.includes("sits below role(s) the bot must assign:");
+}
+
 export function planSetup(state: GuildState, ids: SetupIds, known?: PriorSetupIds): Plan {
   const roleByName = new Map(state.roles.map((r) => [r.name, r]));
+  const roleById = new Map(state.roles.map((r) => [r.id, r]));
   const lay = layout(ids);
   const ourCategoryNames = new Set(lay.map((c) => c.name));
   const ourChannelNames = new Set(lay.flatMap((c) => c.channels.map((ch) => ch.name)));
@@ -250,6 +303,7 @@ export function planSetup(state: GuildState, ids: SetupIds, known?: PriorSetupId
   const chanByName = new Map(state.channels.filter((c) => c.type !== ChannelType.CATEGORY).map((c) => [c.name, c]));
   const priorCat = known?.categoryIds ?? {};
   const priorChan = known?.channelIds ?? {};
+  const priorRole = known?.roleIds ?? {};
 
   const plan: Plan = {
     roles: [],
@@ -262,8 +316,23 @@ export function planSetup(state: GuildState, ids: SetupIds, known?: PriorSetupId
     blockers: [],
   };
   for (const name of BASE_ROLES) {
-    const r = roleByName.get(name);
-    plan.roles.push(r ? { name, action: "exists", id: r.id } : { name, action: "create" });
+    const match = matchExistingRole(name, roleByName, roleById, priorRole);
+    if (match.role) {
+      plan.roles.push({ name, action: "exists", id: match.role.id });
+      if (match.role.name !== name && match.duplicates.length === 0) {
+        plan.warnings.push(
+          `Role '${match.role.name}' (${match.role.id}) matches '${name}' as a legacy name. Reusing it; not renaming and not creating a second role.`,
+        );
+      }
+      if (match.duplicates.length) {
+        const listed = [match.role, ...match.duplicates].map((r) => `'${r.name}' (${r.id})`).join(" and ");
+        plan.warnings.push(
+          `WARNING: both ${listed} exist. Reusing '${match.role.name}' (${match.role.id}). Not creating a second role and not renaming. An admin should remove the extra role.`,
+        );
+      }
+    } else {
+      plan.roles.push({ name, action: "create" });
+    }
   }
   for (const cat of lay) {
     const c = catByName.get(cat.name);
@@ -417,6 +486,7 @@ export interface SetupResult {
   roleIds: Record<string, string>;
   channelIds: Record<string, string>;
   categoryIds: Record<string, string>;
+  /** Plan warnings plus apply-time notes. Empty when there are none. Written to setup.out.json. */
   warnings: string[];
 }
 
@@ -488,7 +558,9 @@ export async function executePlan(
   const roleIds: Record<string, string> = {};
   const categoryIds: Record<string, string> = {};
   const channelIds: Record<string, string> = {};
-  const warnings: string[] = [];
+  // Carry plan warnings (legacy names, leftover extras, hidden-id reuse) into setup.out.json.
+  // Role-order warnings are recomputed after the roles exist (see below).
+  const warnings: string[] = plan.warnings.filter((w) => !isPlanRoleOrderWarning(w));
   const emit = () => onProgress?.({ roleIds: { ...roleIds }, channelIds: { ...channelIds }, categoryIds: { ...categoryIds }, warnings: [...warnings] });
   for (const r of plan.roles) {
     roleIds[r.name] = r.id ?? (await api.createRole(r.name)).id;
@@ -527,7 +599,6 @@ export async function executePlan(
     await applyOverwrites(api, l.id, resolveOverwrites(l.access, roleIds, ids), warnings, out);
     out(`locked existing ${l.type === ChannelType.CATEGORY ? "category" : "channel"} ${l.name} (View denied for @everyone, Unverified; not deleted)`);
   }
-  // Role-order warnings are recomputed after the roles exist (see below).
   for (const m of plan.memberRoles) {
     const ok = await api.addMemberRole(m.userId, roleIds[m.role]!);
     if (!ok) warnings.push(`WARNING: user ${m.userId} is not in the server yet; give them '${m.role}' after they join.`);
