@@ -225,7 +225,12 @@ await t("P3-4 (ACCM-first gate): /accm transfer FAQ points to the Transfer step;
 await t("ACCM-first gate: self-check gone; 'Long-press to copy' kept with the visible Copy chip; sr-only ' (opens in a new tab)' leading space", async () => {
   assert.ok(!/minDeposit|\$50|Maya|tickFirst|SELF_CHECK/.test(read("src/app/accm/code-chip.tsx") + read("src/content/accm-guide.ts")));
   assert.equal(CODE_CHIP_UI.en.manual, "Long-press to copy");
-  assert.match(read("src/app/accm/code-chip.tsx"), /aria-label=\{`Copy invitation code \$\{CODE\}`\}[\s\S]*?Code: \{CODE\} ⧉/);
+  const chip = read("src/app/accm/code-chip.tsx");
+  assert.match(chip, /aria-label=\{`Copy invitation code \$\{CODE\}`\}/);
+  assert.match(chip, /Code: \{CODE\}/);
+  assert.match(chip, /<svg /);
+  assert.match(chip, /size-11/);
+  assert.ok(!chip.includes("⧉"), "copy control is an SVG icon, not the ⧉ glyph");
   assert.ok(read("src/components/funnel/discord-apply-link.tsx").includes('lang === "en" ? " (opens in a new tab)" :'));
 });
 await t("P3-7: cron route comment covers both purges (1-day logs + ACCM 8-day bound)", async () => {

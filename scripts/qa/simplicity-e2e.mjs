@@ -223,6 +223,41 @@ try {
     }
   }
 
+  // PR88 follow-up: guest landing CTAs + Code: bqqaoy sit above the fold at 360x800 (above the bottom nav).
+  // Value rows stay below those controls. Desktop order is unchanged (md+).
+  for (const path of ["/", "/en"]) {
+    const p = await open(path, 360);
+    const x = await p.evaluate(() => {
+      const fold = document.querySelector("[data-global-bottom-nav]")?.getBoundingClientRect().top ?? window.innerHeight;
+      const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const cta = box("[data-testid=accm-cta-pair]");
+      const code = box("[data-testid=code-chip]");
+      const rows = box("[data-testid=value-rows]");
+      const hero = box("[data-testid=hero-shot]");
+      const copyBtn = document.querySelector("[data-testid=code-chip] button");
+      const copyBox = copyBtn?.getBoundingClientRect();
+      return {
+        fold: Math.round(fold),
+        ctaBottom: cta ? Math.round(cta.bottom) : null,
+        codeBottom: code ? Math.round(code.bottom) : null,
+        rowsTop: rows ? Math.round(rows.top) : null,
+        heroTop: hero ? Math.round(hero.top) : null,
+        copyH: copyBox ? Math.round(copyBox.height) : null,
+        copyW: copyBox ? Math.round(copyBox.width) : null,
+        copyLabel: copyBtn?.getAttribute("aria-label") ?? null,
+        hasSvg: Boolean(copyBtn?.querySelector("svg")),
+        channel: (document.querySelector("[data-testid=value-rows]")?.textContent ?? "").includes("#ai-signals"),
+        gold: [...document.querySelectorAll("main a, main button")].filter((el) => getComputedStyle(el).backgroundColor === "rgb(212, 160, 23)").length,
+      };
+    });
+    check(x.ctaBottom != null && x.ctaBottom <= x.fold, `360x800 ${path}: both CTAs above the fold`, JSON.stringify(x));
+    check(x.codeBottom != null && x.codeBottom <= x.fold, `360x800 ${path}: Code: bqqaoy line above the fold`, JSON.stringify(x));
+    check(x.rowsTop != null && x.ctaBottom != null && x.codeBottom != null && x.rowsTop >= Math.max(x.ctaBottom, x.codeBottom), `360x800 ${path}: value rows below the CTAs and code`, JSON.stringify(x));
+    check(x.copyH >= 44 && x.copyW >= 44 && x.hasSvg && x.copyLabel === "Copy invitation code bqqaoy", `360x800 ${path}: copy control is a 44px SVG with aria-label`, JSON.stringify(x));
+    check(x.channel && x.gold === 1, `360x800 ${path}: #ai-signals in the value row; one gold CTA`, JSON.stringify(x));
+    await p.close();
+  }
+
   // Audit (QA P1-1): every public page that shows the gold "Join the Trading System" or an IB line also shows the
   // shared risk line (RISK_LINE; /en pages RISK_LINE_EN_SHORT), visibly, in <main>, and (QA P2-1) the 1% sentence and the
   // education line exactly once each. Routes: QA's explicit list + sitemap. Offline the fake Supabase has no levels or

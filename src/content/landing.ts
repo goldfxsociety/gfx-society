@@ -33,7 +33,7 @@ export const LANDING_COPY = {
   membersGet: [
     { title: "Trading System", body: "Structured courses, step by step." },
     { title: "Gold Reset", body: "Buong course: para sa members ng GFX line." },
-    { title: "AI Gold signals sa Universe Unlimited Discord", body: "Signals sa #signals, para sa members ng GFX line." },
+    { title: "AI Gold signals sa Universe Unlimited Discord", body: "Signals sa #ai-signals, para sa members ng GFX line." },
     { title: "Community ng GFX line", body: "Kasama ang members ng GFX line." },
   ],
   goldResetTitle: "Gold Reset preview",
@@ -64,7 +64,7 @@ export const LANDING_COPY_EN = {
   membersGet: [
     { title: "Trading System", body: "Structured courses, step by step." },
     { title: "Gold Reset", body: "The full course is for members of the GFX line." },
-    { title: "AI Gold signals in the Universe Unlimited Discord", body: "Signals in #signals, for members of the GFX line." },
+    { title: "AI Gold signals in the Universe Unlimited Discord", body: "Signals in #ai-signals, for members of the GFX line." },
     { title: "Community of the GFX line", body: "With the members of the GFX line." },
   ],
   goldResetTitle: "Gold Reset preview",

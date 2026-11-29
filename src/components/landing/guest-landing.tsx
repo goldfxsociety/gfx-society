@@ -16,14 +16,23 @@ export function GuestLanding({ lang }: { lang: "tl" | "en" }) {
   const transferHref = c.transferPath;
   return (
     <section lang={c.lang} className="flex flex-col gap-5" data-testid="home-hero">
-      <LanguageSwitch current={lang} enHref="/en" tlHref="/" location="landing" />
-      <span className="text-xs font-semibold uppercase tracking-widest text-primary">{c.eyebrow}</span>
-      <h1 className="text-3xl font-bold tracking-tight">{c.h1}</h1>
-      <p className="text-sm leading-6 text-muted-foreground">{c.lead}</p>
-      <ValueRows rows={c.membersGet} />
-      <HeroShot />
-      <AccmCtaPair lang={lang} registerHref={registerHref} transferHref={transferHref} />
-      <div className="flex flex-col gap-2">
+      <div className="order-1 flex flex-col gap-5 md:order-1">
+        <LanguageSwitch current={lang} enHref="/en" tlHref="/" location="landing" />
+        <span className="text-xs font-semibold uppercase tracking-widest text-primary">{c.eyebrow}</span>
+        <h1 className="text-3xl font-bold tracking-tight">{c.h1}</h1>
+        <p className="text-sm leading-6 text-muted-foreground">{c.lead}</p>
+      </div>
+      {/* Mobile (default): CTAs + code above the fold, value rows below them. Desktop (md+): original order. */}
+      <div className="order-4 md:order-2">
+        <ValueRows rows={c.membersGet} />
+      </div>
+      <div className="order-5 md:order-3">
+        <HeroShot />
+      </div>
+      <div className="order-2 md:order-4">
+        <AccmCtaPair lang={lang} registerHref={registerHref} transferHref={transferHref} />
+      </div>
+      <div className="order-3 flex flex-col gap-2 md:order-5">
         <AccmLines en={lang === "en"} />
         <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="no-deposit">
           <span>{c.invitation}</span> <CodeChip lang={lang} />
@@ -33,15 +42,19 @@ export function GuestLanding({ lang }: { lang: "tl" | "en" }) {
           {c.included}
         </p>
       </div>
-      <TikimCards lang={lang} registerHref={registerHref} transferHref={transferHref} />
-      <div className="flex flex-col">
+      <div className="order-6 md:order-6">
+        <TikimCards lang={lang} registerHref={registerHref} transferHref={transferHref} />
+      </div>
+      <div className="order-7 flex flex-col md:order-7">
         <Link href="/login" className={MUTED_LINK}>
           {c.login}
         </Link>
         <UuDiscordMutedLink page="home" en={lang === "en"} />
       </div>
-      <DiscordPrep lang={lang} />
-      <footer className="flex flex-col gap-1" data-testid="home-footer">
+      <div className="order-8 md:order-8">
+        <DiscordPrep lang={lang} />
+      </div>
+      <footer className="order-9 flex flex-col gap-1 md:order-9" data-testid="home-footer">
         <p className="text-xs text-muted-foreground" data-testid="risk-line">
           {lang === "en" ? MERGED_RISK_LINE_EN : MERGED_RISK_LINE}
         </p>
