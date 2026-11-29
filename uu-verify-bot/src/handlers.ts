@@ -4,8 +4,8 @@
  */
 import { MSG, SPEC_TRANSFER, TRANSFER_OPTION_VALUE, denyReasonText } from "./copy";
 import { type Deps, log } from "./deps";
-import { openBm, openFree, openIb, openVip, staleClient, submitBm, submitClient, submitFree, submitIb, submitVip, transferNow } from "./flows";
-import { autocompleteChoices, CID, deferEphemeral, deferUpdate, denyModal, ephemeral, firstValue, modalValue, NO_MENTIONS, parseReviewId, startPicker, startPickReply } from "./payloads";
+import { onLinePick, openBm, openFree, openIb, openVip, staleClient, submitBm, submitClient, submitFree, submitIb, submitVip, transferNow } from "./flows";
+import { autocompleteChoices, CID, deferEphemeral, deferUpdate, denyModal, ephemeral, firstValue, modalValue, NO_MENTIONS, parseLinePick, parseReviewId, startPicker, startPickReply } from "./payloads";
 import { checkReviewer, runApprove, runDeny, validDenyCode, viewEmail } from "./review";
 import { type Interaction, InteractionType, type WaitCtx } from "./types";
 
@@ -76,6 +76,8 @@ async function onComponent(i: Interaction, deps: Deps, ctx: WaitCtx): Promise<un
     return startPicker();
   }
   if (cid === CID.startPick) return startPickReply(i.data?.values?.[0] ?? "");
+  const pick = parseLinePick(cid);
+  if (pick) return onLinePick(i, deps, ctx, pick);
   const r = parseReviewId(cid);
   if (!r || r.action === "denyModal") return ephemeral(MSG.error);
   if (r.action === "email") {

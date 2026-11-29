@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MSG, PRIVACY_NOTICE, SPEC_FREE_APPROVED, SPEC_TRANSFER, SPEC_VIP_APPROVED, SPEC_WRONG_IB, TRANSFER_OPTION_LABEL, deniedDm } from "../src/copy";
+import { BTN_LINE_BEN, BTN_LINE_NEXT, BTN_LINE_XFER, MSG, PRIVACY_NOTICE, SPEC_FREE_APPROVED, SPEC_TRANSFER, SPEC_VIP_APPROVED, SPEC_WRONG_IB, TRANSFER_OPTION_LABEL, deniedDm } from "../src/copy";
 import { handleInteraction } from "../src/handlers";
-import { CID } from "../src/payloads";
+import { CID, parseLinePick, SELECT_MAX } from "../src/payloads";
 import type { Application } from "../src/types";
-import { button, clientSubmit, denySubmit, IDS, member, nextInteractionId, PNG, world, type World } from "./helpers";
+import { button, clientSubmit, denySubmit, IDS, member, nextInteractionId, PNG, select, world, type World } from "./helpers";
 
 const { freeRole, vipRole, unverifiedRole } = IDS;
 
@@ -14,6 +14,14 @@ async function submit(w: World, i: ReturnType<typeof clientSubmit>) {
 }
 const appOf = (w: World, id: string) => w.d1.one<Application>("SELECT * FROM applications WHERE id = ?", id);
 const ephemeralText = (r: unknown) => (r as { data: { content: string } }).data.content;
+const rowsOf = (r: unknown) => ((r as { data: { components?: any[] } }).data.components ?? []);
+const buttonLabels = (r: unknown) => rowsOf(r).flatMap((row) => row.components ?? []).filter((c: any) => c.type === 2).map((c: any) => c.label);
+const selectOptions = (r: unknown) => rowsOf(r).flatMap((row) => row.components ?? []).filter((c: any) => c.type === 3).flatMap((c: any) => (c.options ?? []).map((o: any) => o.label));
+function fillLines(w: World, extra: number) {
+  for (let n = 0; n < extra; n++) {
+    w.d1.sqlite.exec(`INSERT INTO ib_lines (slug, display_name, discord_user_id, upline_line_id, role_id, review_channel_id) VALUES ('l${n}', 'IB ${n}', '6000000000000000${String(n).padStart(2, "0")}', 1, '310000000000000001', '410000000000000001')`);
+  }
+}
 const followups = (w: World) => w.fake.calls.filter((c) => /^\/webhooks\/\d+\/tok$/.test(c.path)).map((c) => (c.body as { content: string }).content);
 const edits = (w: World) => w.fake.calls.filter((c) => c.path.endsWith("/messages/@original")).map((c) => (c.body as { content: string }).content);
 
@@ -69,13 +77,44 @@ describe("Client ako: open modal", () => {
     expect(ephemeralText(r)).toBe(MSG.wrongChannel(IDS.verify));
   });
 
-  it("over 24 active lines: points to /verify-free search instead of a truncated dropdown", async () => {
+  it("over 24 active lines: button opens an IB picker, not a slash-command dead end", async () => {
     const w = world();
-    for (let n = 0; n < 23; n++) {
-      w.d1.sqlite.exec(`INSERT INTO ib_lines (slug, display_name, discord_user_id, upline_line_id, role_id, review_channel_id) VALUES ('l${n}', 'IB ${n}', '6000000000000000${String(n).padStart(2, "0")}', 1, '310000000000000001', '410000000000000001')`);
-    }
-    const r = await handleInteraction(button(CID.free, IDS.member, []), w.deps, w.ctx);
-    expect(ephemeralText(r)).toBe(MSG.tooManyLinesFree);
+    fillLines(w, 23); // 2 seed + 23 = 25, over the 24-line modal cap
+    const r = (await handleInteraction(button(CID.free, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(r.type).toBe(4);
+    expect(ephemeralText(r)).toBe(MSG.linePickerPrompt);
+    const labels = buttonLabels(r);
+    expect(labels).toContain(BTN_LINE_BEN);
+    expect(labels).toContain(BTN_LINE_XFER);
+    const options = selectOptions(r);
+    expect(options).toContain("Ben");
+    expect(options.length).toBeLessThanOrEqual(SELECT_MAX);
+
+    // Line ni Ben → Free modal with Ben's line fixed (no dropdown)
+    const ben = (await handleInteraction(button(`${CID.linePickBen}free`, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(ben.type).toBe(9);
+    expect(ben.data.custom_id).toBe(`${CID.freeSubmit}:2`);
+    expect(ben.data.components).toHaveLength(2);
+
+    // Dropdown pick → same modal, fixed to that line
+    const picked = (await handleInteraction(select(`${CID.linePickSel}free`, IDS.member, [], ["1"]), w.deps, w.ctx)) as any;
+    expect(picked.type).toBe(9);
+    expect(picked.data.custom_id).toBe(`${CID.freeSubmit}:1`);
+
+    // Wala sa list → transfer copy, no command
+    const xfer = await handleInteraction(button(`${CID.linePickXfer}free`, IDS.member, []), w.deps, w.ctx);
+    expect(ephemeralText(xfer)).toBe(SPEC_TRANSFER);
+
+    // VIP / Free still enforce tier before the picker
+    expect(ephemeralText(await handleInteraction(button(CID.vip, IDS.member, []), w.deps, w.ctx))).toBe(MSG.freeFirst);
+    expect(ephemeralText(await handleInteraction(button(CID.free, IDS.member, [freeRole]), w.deps, w.ctx))).toBe(MSG.alreadyFree);
+    const vipPick = (await handleInteraction(button(CID.vip, IDS.member, [freeRole]), w.deps, w.ctx)) as any;
+    expect(vipPick.type).toBe(4);
+    expect(ephemeralText(vipPick)).toBe(MSG.linePickerPrompt);
+    const vipBen = (await handleInteraction(button(`${CID.linePickBen}vip`, IDS.member, [freeRole]), w.deps, w.ctx)) as any;
+    expect(vipBen.type).toBe(9);
+    expect(vipBen.data.custom_id).toBe(`${CID.vipSubmit}:2`);
+
     // autocomplete search still finds every line by display name, plus the transfer option
     const ac = (await handleInteraction(
       { id: nextInteractionId(), application_id: IDS.app, type: 4, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-free", options: [{ name: "referring_ib", type: 3, value: "IB 2", focused: true }] } },
@@ -85,7 +124,7 @@ describe("Client ako: open modal", () => {
     expect(ac.type).toBe(8);
     expect(ac.data.choices.map((c: any) => c.name)).toContain("IB 22");
     expect(ac.data.choices.at(-1).name).toBe(TRANSFER_OPTION_LABEL);
-    // /verify-client with a chosen IB opens the modal without the dropdown
+    // /verify-free with a chosen IB opens the modal without the dropdown
     const m = (await handleInteraction(
       { id: nextInteractionId(), application_id: IDS.app, type: 2, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-free", options: [{ name: "referring_ib", type: 3, value: "2" }] } },
       w.deps,
@@ -94,6 +133,43 @@ describe("Client ako: open modal", () => {
     expect(m.type).toBe(9);
     expect(m.data.custom_id).toBe(`${CID.freeSubmit}:2`);
     expect(m.data.components).toHaveLength(2);
+  });
+
+  it("over 25 lines: picker paginates and IB ako uses the same picker", async () => {
+    const w = world();
+    fillLines(w, 24); // 2 + 24 = 26, over both the 24-line modal cap and the 25-option select
+    const r = (await handleInteraction(button(CID.free, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(ephemeralText(r)).toBe(`${MSG.linePickerPrompt} (1/2)`);
+    expect(buttonLabels(r)).toContain(BTN_LINE_NEXT);
+    expect(selectOptions(r)).toHaveLength(SELECT_MAX);
+
+    const page2 = (await handleInteraction(button(`${CID.linePickPage}free:1`, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(page2.type).toBe(7);
+    expect(ephemeralText(page2)).toBe(`${MSG.linePickerPrompt} (2/2)`);
+    expect(selectOptions(page2)).toHaveLength(1);
+    const only = page2.data.components.find((row: any) => row.components?.[0]?.type === 3).components[0].options[0];
+    const fromPage2 = (await handleInteraction(select(`${CID.linePickSel}free`, IDS.member, [], [only.value]), w.deps, w.ctx)) as any;
+    expect(fromPage2.type).toBe(9);
+    expect(fromPage2.data.custom_id).toBe(`${CID.freeSubmit}:${only.value}`);
+
+    const ib = (await handleInteraction(button(CID.ib, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(ib.type).toBe(4);
+    expect(ephemeralText(ib)).toBe(`${MSG.linePickerPromptIb} (1/2)`);
+    expect(buttonLabels(ib)).toContain(BTN_LINE_BEN);
+    expect(buttonLabels(ib)).not.toContain(BTN_LINE_XFER);
+    const ibBen = (await handleInteraction(button(`${CID.linePickBen}ib`, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(ibBen.type).toBe(9);
+    expect(ibBen.data.custom_id).toBe(`${CID.ibSubmit}:2`);
+  });
+
+  it("parseLinePick reads picker custom_ids and rejects junk", () => {
+    expect(parseLinePick("uu:lp:ben:vip")).toEqual({ action: "ben", kind: "vip" });
+    expect(parseLinePick("uu:lp:xfer:free")).toEqual({ action: "xfer", kind: "free" });
+    expect(parseLinePick("uu:lp:sel:ib")).toEqual({ action: "sel", kind: "ib" });
+    expect(parseLinePick("uu:lp:pg:free:1")).toEqual({ action: "pg", kind: "free", page: 1 });
+    expect(parseLinePick("uu:lp:pg:free")).toBeNull();
+    expect(parseLinePick("uu:lp:ben:free:1")).toBeNull();
+    expect(parseLinePick("uu:vip")).toBeNull();
   });
 });
 
