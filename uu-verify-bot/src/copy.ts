@@ -1,7 +1,7 @@
 /**
- * Member-facing copy. The SPEC_* blocks are verbatim from /workspace/uu/design/onboarding-spec.md §10
- * (balanced Taglish). Do not edit them here without a spec change. Everything else is short system copy.
- * Never use performance / income / win-rate claims.
+ * Member-facing copy. SPEC_* blocks follow the approved verify-split plan
+ * (uu-verify-split-plan.md). Transfer / deny / reset-day stay as previously signed off
+ * unless the plan updates a Client ako line. Never use performance / income / win-rate claims.
  */
 
 // ── §10 verbatim ────────────────────────────────────────────────────────────
@@ -9,7 +9,7 @@ export const SPEC_START_HERE = `Welcome sa Universe Unlimited.
 
 Para makapasok, registered at verified ka dapat sa ACCM, under kay Coach Mike o sa sub-IB line niya.
 
-Next step: pumunta sa #verify. I-tap ang Client ako kung client ka, o IB ako kung IB ka.`;
+Next step: pumunta sa #verify. I-tap ang Free access kung first time ka, o IB ako kung IB ka.`;
 
 export const SPEC_CLIENT_AKO = `I-tap ang Client ako, tapos ihanda:
 
@@ -28,21 +28,42 @@ Iche-check ito ng upline mo. Kapag na-approve, gagawa ang bot ng line mo at lala
 
 export const SPEC_FREE_APPROVED = `Approved ka na — FREE role mo na ito.
 
-Pwede mo nang pasukin ang education at community channels.
+Pwede mo nang pasukin ang education at community channels. Start sa #newbie-path.
 
-Kung may deposit ka na na $50 o more, pwede kang mag-apply para sa VIP.`;
+Kung gusto mo ng VIP (pro indicator at AI signals), balik sa #verify at i-tap ang **VIP application**. Need ng screenshot na $50 o more.
 
-export const SPEC_VIP_APPROVED = `VIP ka na. Bukas na sa'yo ang pro indicator at AI signals.
+Kung may Black Mamba bot ka na sa MT5, i-tap ang **Black Mamba** at mag-upload ng screenshot na tumatakbo ito.
 
-Education lang ito, not financial advice. Max 1% risk per trade.`;
+Education lang, not financial advice. Max 1% risk per trade.`;
 
-export const SPEC_IB_APPROVED_NEW = `Approved ka na bilang IB. May Sub-IB role ka na, at may sarili ka nang review channel para sa clients mo. Lalabas ka na sa client dropdown.
+export const SPEC_VIP_APPROVED = `VIP ka na. Bukas na sa'yo ang #🔴 pro-indicator-live at #ai-signals.
 
-May FREE role ka na rin. Kung may deposit ka na na $50 o more, pwede kang mag-apply para sa VIP.`;
+Monthly ang VIP: sa 1st, bumabalik sa FREE, unless mag-reverify ka sa huling 7 araw bago mag-1st (VIP application + $50 proof).
 
-export const SPEC_IB_APPROVED_FROM_CLIENT = `Approved ka na bilang IB. May Sub-IB role ka na, at may sarili ka nang review channel para sa clients mo. Lalabas ka na sa client dropdown.
+Education lang, not financial advice. Max 1% risk per trade.`;
 
-FREE o VIP role mo ay pareho pa rin. Kung VIP ka, kasama ka pa rin sa monthly re-check.`;
+export const SPEC_BM_APPROVED = `Approved ka na sa Black Mamba. Bukas na sa'yo ang <#1576467626065002537> at <#1576467630481473596>.
+
+Ang access na ito ay hiwalay sa VIP, at hindi ito kasama sa monthly VIP reset.
+
+Education lang, not financial advice.`;
+
+export const SPEC_IB_APPROVED_NEW = `Approved ka na bilang IB. May Sub-IB role ka na, at may sarili ka nang review channel. Lalabas ka na sa client dropdown.
+
+May FREE role ka na rin. Makikita mo na ang VIP channels (pro indicator at AI signals), read-only. Hindi ito kasama sa monthly VIP reset.
+
+I-share sa clients mo ang invite: https://discord.gg/5HnHAhWjU
+Sabihin na pumunta sila sa #start-here, tapos i-tap ang **Free access** sa #verify.
+
+Education lang, not financial advice.`;
+
+export const SPEC_IB_APPROVED_FROM_CLIENT = `Approved ka na bilang IB. May Sub-IB role ka na, at may sarili ka nang review channel. Lalabas ka na sa client dropdown.
+
+FREE o VIP role mo ay pareho pa rin. Kahit hindi ka VIP, makikita mo na ang VIP channels (read-only), at hindi ito kasama sa monthly VIP reset. Kung VIP ka, kasama ka pa rin sa monthly re-check ng VIP role.
+
+I-share sa clients mo ang invite: https://discord.gg/5HnHAhWjU at ang guide sa #start-here.
+
+Education lang, not financial advice.`;
 
 export const SPEC_DENIED = `Hindi na-approve ang verification mo.
 
@@ -52,7 +73,7 @@ Pwede kang mag-submit ulit kapag ready na.`;
 
 export const SPEC_REMINDER = `Paalala: sa 1st ng susunod na buwan, babalik sa FREE ang VIP roles.
 
-Kung gusto mong manatiling VIP, mag-reverify bago mag-1st. Kapag na-approve, hindi ka kasama sa reset. Screenshot lang na $50 o more ang deposit o balance mo. Pwede mong i-crop ang ibang details.`;
+Kung gusto mong manatiling VIP, i-tap ang **VIP application** bago mag-1st. Kapag na-approve, hindi ka kasama sa reset. Screenshot lang na $50 o more ang deposit o balance mo. Pwede mong i-crop ang ibang details.`;
 
 export const SPEC_RESET_DAY = `Nag-reset na ang VIP roles para sa buwang ito. Naka-FREE ka ulit.
 
@@ -77,13 +98,78 @@ export const PRIVACY_NOTICE =
 
 // ── Panels ──────────────────────────────────────────────────────────────────
 export const START_HERE_PANEL = `${SPEC_START_HERE}\n\n${PRIVACY_NOTICE}`;
-export const VERIFY_PANEL = `${SPEC_CLIENT_AKO}\n\n${SPEC_IB_AKO}\n\n${PRIVACY_NOTICE}`;
-export const BTN_CLIENT = "Client ako";
-export const BTN_IB = "IB ako";
+export const VERIFY_PANEL = `Paano mag-verify sa Universe Unlimited
+
+🆓 Free access — ilagay ang ACCM User ID mo (6 digits) at piliin ang IB mo. Walang screenshot ng funds. Kapag approved, FREE ka na at makikita mo na ang community channels.
+
+💎 VIP application — para sa may FREE role na. Mag-upload ng screenshot na $50 o more ang deposit o balance. Dito ang access sa pro indicator at AI signals. Monthly re-check ito.
+
+🐍 Black Mamba — para sa may FREE role na, at may Black Mamba bot na sa MT5. Mag-upload ng screenshot na tumatakbo ang bot. Kapag approved, makikita mo na ang Black Mamba chat at voice.
+
+🤝 IB ako — ACCM IB email + upline mo. Kapag approved, may line at review channel ka na. Makikita mo na rin ang VIP channels (read-only). Hindi ito kasama sa monthly VIP reset.
+
+❓ Saan ako magsisimula? — hindi sure? I-tap, ikaw lang ang makakakita ng sagot.
+
+Iche-check ito ng IB mo. Hintayin ang DM para sa result. Buksan ang DMs mo sa Universe Bot.
+
+${PRIVACY_NOTICE}
+
+Education lang, not financial advice.`;
+export const BTN_CLIENT = "Client ako"; // stale; kept so a leftover custom_id can be named in logs
+export const BTN_FREE = "🆓 Free access";
+export const BTN_VIP = "💎 VIP application";
+export const BTN_BM = "🐍 Black Mamba";
+export const BTN_IB = "🤝 IB ako";
+export const BTN_START = "❓ Saan ako magsisimula?";
 
 // ── Dropdown ────────────────────────────────────────────────────────────────
 export const TRANSFER_OPTION_LABEL = "Wala sa list / ibang IB (not under Coach Mike)";
 export const TRANSFER_OPTION_VALUE = "other";
+
+export const PATH_PROMPT = "Saan ka ba sa flow? I-tap ang bagay na totoo sa'yo. Ikaw lang ang makakakita nito.";
+
+export const PATH = {
+  noaccm: `Huwag muna mag-verify. Mag-register ka muna sa ACCM, hintayin ang verified status, tapos saka i-tap ang **Free access**.
+
+• May IB kang nag-invite? Gamitin ang register link niya.
+• Wala ka pang IB? Register under kay Ben: https://accm.global/account/register?shareUserSetId=3a59d46d63f04393b
+
+Education lang, not financial advice.`,
+  first: `I-tap ang **Free access**. Ilagay ang ACCM User ID mo (6 digits) at piliin ang IB mo. Walang screenshot ng funds.
+
+Hintayin ang DM. Buksan ang DMs mo sa Universe Bot.`,
+  vip: `Kung wala ka pang FREE role, i-tap muna ang **Free access**.
+
+Kung FREE ka na, i-tap ang **VIP application** at mag-upload ng screenshot na $50 o more.
+
+Education lang, not financial advice.`,
+  bm: `Kung wala ka pang FREE role, i-tap muna ang **Free access**.
+
+Kung FREE ka na, i-tap ang **Black Mamba**. Mag-upload ng screenshot ng Black Mamba bot na tumatakbo sa MT5. Pwede mong i-crop ang ibang details.
+
+Education lang, not financial advice.`,
+  transfer: SPEC_TRANSFER,
+  ib: `I-tap ang **IB ako**. Ilagay ang ACCM IB email mo at piliin ang upline mo.
+
+Kapag approved, may line ka na, at makikita mo na ang VIP channels (read-only). Hindi ito kasama sa monthly VIP reset.`,
+  help: `Pending: i-type ang /uu-status, at hintayin ang DM. Huwag mag-submit ulit.
+
+VIP reverify: sa huling 7 araw bago mag-1st, i-tap ang **VIP application**.
+
+Mali ang IB, at hindi pa approved: i-submit ulit at piliin ang tama.
+
+May tanong bago mag-verify: i-message ang IB mo sa labas ng Discord. Kung FREE ka na, pwede sa #community.`,
+} as const;
+
+export const PATH_OPTIONS: Array<{ value: keyof typeof PATH; label: string }> = [
+  { value: "noaccm", label: "Wala pa akong ACCM account" },
+  { value: "first", label: "May ACCM na, first time" },
+  { value: "vip", label: "Gusto ko mag-VIP" },
+  { value: "bm", label: "Gusto ko ng Black Mamba" },
+  { value: "transfer", label: "Iba ang IB ko / wala sa tree" },
+  { value: "ib", label: "IB ako" },
+  { value: "help", label: "Reverify, pending, o may tanong" },
+];
 
 // ── Deny reasons (rendered into [reason], except not_tree which sends the Transfer route copy) ──
 export const DENY_LABELS: Record<string, string> = {
@@ -97,13 +183,14 @@ export const DENY_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-export function denyReasonText(code: string, type: "free" | "vip" | "ib", note?: string): string {
+export function denyReasonText(code: string, type: "free" | "vip" | "ib" | "bm", note?: string): string {
   switch (code) {
     case "wrong_ib":
       return SPEC_WRONG_IB;
     case "wrong_upline":
       return "Hindi ito ang tamang upline IB. I-submit ulit at piliin ang tamang upline sa dropdown.";
     case "unclear":
+      if (type === "bm") return "Hindi clear ang Black Mamba screenshot. Mag-submit ulit ng mas clear na shot.";
       return type === "vip"
         ? "Hindi malinaw ang screenshot. Mag-submit ulit ng mas malinaw na crop na kita pa rin na $50 o more ang deposit o balance mo."
         : "Hindi malinaw ang screenshot. Mag-submit ulit ng mas malinaw na crop na kita pa rin ang verified status mo.";
@@ -121,6 +208,9 @@ export function denyReasonText(code: string, type: "free" | "vip" | "ib", note?:
 // ── Modal labels ────────────────────────────────────────────────────────────
 export const MODAL = {
   clientTitle: "Client ako",
+  freeTitle: "Free access",
+  vipTitle: "VIP application",
+  bmTitle: "Black Mamba",
   ibTitle: "IB ako",
   accmLabel: "ACCM User ID",
   accmDesc: "6 digits",
@@ -136,6 +226,7 @@ export const MODAL = {
   // which is shown in #start-here, the #verify panel, and as TEXT_DISPLAY at the top of both modals.
   shotDescFree: "Verified status mo. Pwede mong i-crop ang ibang details.",
   shotDescVip: "$50 o more na deposit o balance. Pwede mong i-crop ang ibang details.",
+  shotDescBm: "Screenshot ng Black Mamba bot na tumatakbo sa MT5. Pwede mong i-crop ang ibang details.",
   emailLabel: "ACCM IB email",
   uplineLabel: "Upline IB",
   denyTitle: "Deny",
@@ -152,15 +243,20 @@ export const MSG = {
   pending: "May pending ka pang application. Hintayin ang DM para sa result.",
   dailyCap: "Naabot mo na ang limit ngayong araw. Subukan ulit bukas.",
   alreadyVip: "VIP ka na. Pwede kang mag-reverify sa huling 7 araw bago mag-1st.",
-  alreadyFree: "FREE ka na. Para sa VIP, piliin ang VIP sa Request type.",
-  freeFirst: "FREE muna bago VIP. Piliin ang FREE sa Request type.",
+  alreadyFree: "FREE ka na. Para sa VIP, i-tap ang **VIP application**. Kung may Black Mamba bot ka na sa MT5, i-tap ang **Black Mamba**.",
+  alreadyBm: "May Black Mamba access ka na. Punta sa <#1576467626065002537> at <#1576467630481473596>.",
+  freeFirst: "FREE muna bago VIP. I-tap muna ang **Free access**. Kapag approved ka na, saka mo i-tap ang **VIP application**.",
+  freeFirstBm: "FREE muna bago Black Mamba. I-tap muna ang **Free access**. Kapag approved ka na, saka mo i-tap ang **Black Mamba**.",
+  staleClient: "Na-update ang buttons. I-tap ang **Free access**, **VIP application**, o **Black Mamba**.",
   badUserId: "Ang ACCM User ID ay 6 digits. Subukan ulit.",
   badEmail: "Hindi valid ang ACCM IB email. Subukan ulit.",
   noFile: "Kailangan ng screenshot. Subukan ulit.",
   badFile: (mb: number) => `PNG, JPG o WEBP lang, hanggang ${mb} MB. Subukan ulit.`,
   pickLine: "Piliin ang IB mo sa dropdown. Subukan ulit.",
   lineGone: "Hindi na available ang IB na pinili mo. Subukan ulit.",
-  tooManyLinesClient: "Marami nang IB sa list. I-type ang /verify-client at hanapin ang IB mo.",
+  tooManyLinesClient: "Marami nang IB sa list. I-type ang /verify-free o /verify-vip at hanapin ang IB mo.",
+  tooManyLinesFree: "Marami nang IB sa list. I-type ang /verify-free at hanapin ang IB mo.",
+  tooManyLinesVip: "Marami nang IB sa list. I-type ang /verify-vip at hanapin ang IB mo.",
   tooManyLinesIb: "Marami nang IB sa list. I-type ang /verify-ib at hanapin ang upline mo.",
   alreadyIb: "May IB line ka na.",
   received: "Na-receive na ang application mo. Hintayin ang DM para sa result.",

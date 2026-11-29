@@ -17,6 +17,7 @@ export const IDS = {
   subIbRole: "300000000000000006",
   lineCoachRole: "300000000000000007",
   lineGfxRole: "300000000000000008",
+  blackMambaRole: "300000000000000009",
   verify: "400000000000000001",
   adminLog: "400000000000000002",
   reviewCoach: "400000000000000003",
@@ -43,11 +44,13 @@ export function config(over: Partial<Config> = {}): Config {
     unverifiedRoleId: IDS.unverifiedRole,
     freeRoleId: IDS.freeRole,
     vipRoleId: IDS.vipRole,
+    blackMambaRoleId: IDS.blackMambaRole,
     subIbRoleId: IDS.subIbRole,
     verifyChannelId: IDS.verify,
     adminLogChannelId: IDS.adminLog,
     reviewCategoryId: IDS.reviewCategory,
     coachMikeUserIds: [IDS.coach1, IDS.coach2],
+    benUserId: IDS.ben,
     maxUploadBytes: 8 * 1024 * 1024,
     publicKey: "00".repeat(32),
     botToken: "test-token-not-real",
@@ -304,5 +307,84 @@ export function denySubmit(appId: string, userId: string, roles: string[], chann
         { type: 18, component: { type: 4, custom_id: CID.fNote, value: note } },
       ],
     },
+  };
+}
+
+
+export function freeSubmit(userId: string, roles: string[], f: { accm: string; line: string; nick?: string; customId?: string }): Interaction {
+  return {
+    id: nextInteractionId(),
+    application_id: IDS.app,
+    type: 5,
+    token: "tok",
+    guild_id: IDS.guild,
+    channel_id: IDS.verify,
+    member: member(userId, roles, f.nick),
+    data: {
+      custom_id: f.customId ?? CID.freeSubmit,
+      components: [
+        { type: 10, id: 1 },
+        { type: 18, component: { type: 4, custom_id: CID.fAccm, value: f.accm } },
+        { type: 18, component: { type: 3, custom_id: CID.fLine, values: [f.line] } },
+      ],
+    },
+  };
+}
+
+export function vipSubmit(userId: string, roles: string[], f: { accm: string; line: string; nick?: string; customId?: string }): Interaction {
+  const attId = nextInteractionId();
+  return {
+    id: nextInteractionId(),
+    application_id: IDS.app,
+    type: 5,
+    token: "tok",
+    guild_id: IDS.guild,
+    channel_id: IDS.verify,
+    member: member(userId, roles, f.nick),
+    data: {
+      custom_id: f.customId ?? CID.vipSubmit,
+      components: [
+        { type: 10, id: 1 },
+        { type: 18, component: { type: 4, custom_id: CID.fAccm, value: f.accm } },
+        { type: 18, component: { type: 3, custom_id: CID.fLine, values: [f.line] } },
+        { type: 18, component: { type: 19, custom_id: CID.fShot, values: [attId] } },
+      ],
+      resolved: { attachments: { [attId]: { id: attId, filename: "proof.png", size: PNG.byteLength, url: CDN(attId), content_type: "image/png" } } },
+    },
+  };
+}
+
+export function bmSubmit(userId: string, roles: string[], f: { accm: string; nick?: string }): Interaction {
+  const attId = nextInteractionId();
+  return {
+    id: nextInteractionId(),
+    application_id: IDS.app,
+    type: 5,
+    token: "tok",
+    guild_id: IDS.guild,
+    channel_id: IDS.verify,
+    member: member(userId, roles, f.nick),
+    data: {
+      custom_id: CID.bmSubmit,
+      components: [
+        { type: 10, id: 1 },
+        { type: 18, component: { type: 4, custom_id: CID.fAccm, value: f.accm } },
+        { type: 18, component: { type: 19, custom_id: CID.fShot, values: [attId] } },
+      ],
+      resolved: { attachments: { [attId]: { id: attId, filename: "bm.png", size: PNG.byteLength, url: CDN(attId), content_type: "image/png" } } },
+    },
+  };
+}
+
+export function select(customId: string, userId: string, roles: string[], values: string[], channelId = IDS.verify): Interaction {
+  return {
+    id: nextInteractionId(),
+    application_id: IDS.app,
+    type: 3,
+    token: "tok",
+    guild_id: IDS.guild,
+    channel_id: channelId,
+    member: member(userId, roles),
+    data: { custom_id: customId, component_type: 3, values },
   };
 }

@@ -3,10 +3,15 @@
  * Implements the subset of D1Database the bot uses: prepare().bind().first()/all()/run(), batch(), exec().
  */
 import Database from "better-sqlite3";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const MIGRATION = readFileSync(fileURLToPath(new URL("../migrations/0001_init.sql", import.meta.url)), "utf8");
+const migrationsDir = fileURLToPath(new URL("../migrations", import.meta.url));
+export const MIGRATION = readdirSync(migrationsDir)
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => readFileSync(`${migrationsDir}/${f}`, "utf8"))
+  .join("\n");
 export const readSql = (rel: string) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), "utf8");
 
 type Sqlite = InstanceType<typeof Database>;

@@ -53,6 +53,7 @@ describe("HTTP endpoint → handleInteraction routing (real D1 schema)", () => {
       UNVERIFIED_ROLE_ID: IDS.unverifiedRole,
       FREE_ROLE_ID: IDS.freeRole,
       VIP_ROLE_ID: IDS.vipRole,
+      BLACK_MAMBA_ROLE_ID: IDS.blackMambaRole,
       SUB_IB_ROLE_ID: IDS.subIbRole,
       VERIFY_CHANNEL_ID: IDS.verify,
       ADMIN_LOG_CHANNEL_ID: IDS.adminLog,
@@ -86,11 +87,13 @@ describe("HTTP endpoint → handleInteraction routing (real D1 schema)", () => {
     expect((await post(JSON.stringify({ ...base, type: 3, application_id: "999999999999999999", data: { custom_id: CID.client } }))).status).toBe(400);
   });
 
-  it("routes the Client ako button to the modal (D1 dropdown) and the IB ako button to its modal", async () => {
+  it("routes Free access to the modal (D1 dropdown) and the IB ako button to its modal; stale client is ephemeral", async () => {
     const { post } = await setup();
-    const c = (await (await post(JSON.stringify({ ...base, type: 3, data: { custom_id: CID.client } }))).json()) as any;
+    const stale = (await (await post(JSON.stringify({ ...base, type: 3, data: { custom_id: CID.client } }))).json()) as any;
+    expect(stale.type).toBe(4);
+    const c = (await (await post(JSON.stringify({ ...base, type: 3, data: { custom_id: CID.free } }))).json()) as any;
     expect(c.type).toBe(9);
-    expect(c.data.components[3].component.options[0].label).toBe("Coach Mike");
+    expect(c.data.components[2].component.options[0].label).toBe("Coach Mike");
     const ib = (await (await post(JSON.stringify({ ...base, type: 3, data: { custom_id: CID.ib } }))).json()) as any;
     expect(ib.type).toBe(9);
     expect(ib.data.custom_id).toBe(CID.ibSubmit);

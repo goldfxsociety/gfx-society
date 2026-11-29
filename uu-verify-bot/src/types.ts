@@ -9,6 +9,7 @@ export interface Env {
   UNVERIFIED_ROLE_ID: string;
   FREE_ROLE_ID: string;
   VIP_ROLE_ID: string;
+  BLACK_MAMBA_ROLE_ID: string;
   SUB_IB_ROLE_ID: string;
   VERIFY_CHANNEL_ID: string;
   ADMIN_LOG_CHANNEL_ID: string;
@@ -32,11 +33,14 @@ export interface Config {
   unverifiedRoleId: string;
   freeRoleId: string;
   vipRoleId: string;
+  blackMambaRoleId: string;
   subIbRoleId: string;
   verifyChannelId: string;
   adminLogChannelId: string;
   reviewCategoryId: string | null;
   coachMikeUserIds: string[];
+  /** Ben's Discord user id — fallback reviewer when a BM applicant has no referring IB. */
+  benUserId: string | null;
   maxUploadBytes: number;
   publicKey: string;
   botToken: string;
@@ -140,7 +144,7 @@ export interface Interaction {
 }
 
 export type Tier = "unverified" | "free" | "vip";
-export type AppType = "free" | "vip" | "ib";
+export type AppType = "free" | "vip" | "ib" | "bm";
 export type AppStatus = "pending" | "approved" | "denied" | "transferred";
 export type AboveMin = "yes" | "no" | null;
 
