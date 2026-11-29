@@ -801,4 +801,21 @@ await t("PR85 Design answers: /accm out of the sitemap (noindex); /tt + /go/<cod
   assert.equal(OPEN_SYSTEM_CTA, "Buksan ang Trading System →"); assert.equal(OPEN_SYSTEM_CTA_EN, "Open the Trading System →"); assert.equal(OPEN_SYSTEM_HREF, "/training");
 });
 
+await t("QA PR85 P2-1: the global bottom nav hides Academy + Progress unless Linked (AC1); confirm title has no ACCM (AC2)", async () => {
+  const nav = stripC(read("src/components/layout/bottom-nav.tsx"));
+  for (const href of ["/academy", "/dashboard"]) assert.match(nav, new RegExp(`href: "${href}"[^}]*linkedOnly: true`), `${href} is linkedOnly`);
+  for (const href of ["/", "/resources", "/community"]) assert.match(nav, new RegExp(`href: "${href}"[^}]*linkedOnly: false`), `${href} shown to everyone`);
+  assert.match(nav, /linked = false/, "default is the non-Linked nav");
+  assert.match(nav, /\.filter\(\(item\) => linked \|\| !item\.linkedOnly\)/);
+  const layout = stripC(read("src/app/layout.tsx"));
+  assert.match(layout, /const linked = await isLinkedForNav\(\);/, "layout: membership decided on the server");
+  assert.match(layout, /<BottomNav linked=\{linked\} \/>/);
+  assert.ok(!/<BottomNav \/>/.test(layout), "no ungated BottomNav in the layout");
+  const gate = stripC(read("src/components/layout/bottom-nav-gate.tsx"));
+  assert.match(gate, /getMembership\(\)\)\.membership !== "none"/);
+  assert.match(gate, /catch \{\s*return false;/);
+  const m = /title: "([^"]+)"/.exec(read("src/app/system/join/confirm/page.tsx"));
+  assert.ok(m && !/ACCM/i.test(m[1]), `confirm <title> has no ACCM: ${m?.[1]}`);
+});
+
 console.log(`ALL PASS simplicity (${n})`);

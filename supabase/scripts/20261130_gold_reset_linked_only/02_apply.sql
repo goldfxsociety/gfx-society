@@ -89,12 +89,26 @@ do $check$
 declare
   v_access text;
   v_pay    text;
+  v_bad    text;
 begin
   select md5(prosrc) into v_access from pg_proc where oid = to_regprocedure('public.has_course_access(uuid)');
   select md5(prosrc) into v_pay    from pg_proc where oid = to_regprocedure('public.my_payment_info(text)');
   if v_access is distinct from '232a025051d4e000cf3b7701f24d86e3' or v_pay is distinct from '686ff9bd62a4c1bd16b7e967f2596819' then
     raise exception 'post-apply md5 check failed (access=%, pay=%). Transaction aborted, nothing kept.',
       coalesce(v_access, 'MISSING'), coalesce(v_pay, 'MISSING');
+  end if;
+  -- QA P3 (PR85 static review): also check the function config and grants, not only the bodies.
+  select string_agg(f.sig, ', ') into v_bad
+    from (values ('public.has_course_access(uuid)'), ('public.my_payment_info(text)')) f(sig)
+    left join pg_proc p on p.oid = to_regprocedure(f.sig)
+   where p.oid is null
+      or not p.prosecdef
+      or p.provolatile <> 's'
+      or p.proconfig is distinct from array['search_path=public, pg_temp']::text[]
+      or has_function_privilege('anon', p.oid, 'EXECUTE')
+      or not has_function_privilege('authenticated', p.oid, 'EXECUTE');
+  if v_bad is not null then
+    raise exception 'post-apply config/grant check failed for % (want security definer, stable, search_path=public, pg_temp, execute for authenticated only). Transaction aborted.', v_bad;
   end if;
   raise notice 'Gold Reset is Linked only. Bodies match the LINKED md5s.';
 end;

@@ -22,13 +22,14 @@ It closes the Explorer branch from **either** start state, so it does not matter
    - Success: NOTICE `OPEN state (20261129 applied) confirmed. Applying.` (or `S3 state …`), then `Gold Reset is Linked only. Bodies match the LINKED md5s.`
    - Rerun: NOTICE `already Linked only. Replacing with the same bodies (no-op).`
    - Aborts with `RAISE EXCEPTION`, nothing written, on drifted or mixed bodies.
+   - Post-check (apply and revert): bodies by md5, plus both functions `security definer`, `stable`, `search_path=public, pg_temp`, execute for `authenticated` and not for `anon` (incl. via PUBLIC or a role). Any miss aborts the transaction. Prod matched this on 29 Nov 2026 (read-only check).
 4. **`verify.sql`** again: both functions `LINKED`, `email_confirmed` unchanged (`PRESENT`), the rest `UNCHANGED`, `grants_ok = true`.
 5. Then the other script set, then **deploy the app PR**.
 6. **Only if needed: `03_revert.sql`.** Re-runnable. Restores the OPEN bodies if `email_confirmed` exists, else the S3 bodies, byte for byte. Aborts unless the bodies are `LINKED` (or already restored). Revert the app first (or with the SQL). Then `verify.sql` should match step 1.
 
 ## Local test (offline)
 
-`local-test.mjs` runs on in-memory PGlite only. It applies the live migrations through Sprint 3, then runs this set from both start states (S3, and OPEN via 20261129's `02_apply.sql`): apply twice; Explorers (consented or not) get `not_member` and 0 Gold Reset lessons; Linked users unchanged (Gold Reset `free`, bought paid course `approved`, unpaid `closed`); an Explorer's Gold Reset progress rows are kept; revert twice restores `pg_get_functiondef` + ACLs byte for byte; drift makes apply and revert abort with nothing written.
+`local-test.mjs` runs on in-memory PGlite only. It applies the live migrations through Sprint 3, then runs this set from both start states (S3, and OPEN via 20261129's `02_apply.sql`): apply twice; Explorers (consented or not) get `not_member` and 0 Gold Reset lessons; Linked users unchanged (Gold Reset `free`, bought paid course `approved`, unpaid `closed`); an Explorer's Gold Reset progress rows are kept; revert twice restores `pg_get_functiondef` + ACLs byte for byte; drift makes apply and revert abort with nothing written; an execute grant reaching anon makes both post-checks abort.
 
 ```
 npm i --no-save --prefix /tmp/pgl @electric-sql/pglite

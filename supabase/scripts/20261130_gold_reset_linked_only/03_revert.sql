@@ -133,6 +133,7 @@ declare
   v_access text;
   v_pay    text;
   v_email  text;
+  v_bad    text;
 begin
   select md5(prosrc) into v_access from pg_proc where oid = to_regprocedure('public.has_course_access(uuid)');
   select md5(prosrc) into v_pay    from pg_proc where oid = to_regprocedure('public.my_payment_info(text)');
@@ -141,6 +142,19 @@ begin
           or (v_email is null and v_access = 'ad720de873a6e60b731727796270d76c' and v_pay = 'a47c4d5626326064ba71f0454bc2cdef')) then
     raise exception 'post-revert md5 check failed (access=%, pay=%, email_confirmed=%). Transaction aborted.',
       coalesce(v_access, 'MISSING'), coalesce(v_pay, 'MISSING'), coalesce(v_email, 'MISSING');
+  end if;
+  -- QA P3 (PR85 static review): also check the function config and grants, not only the bodies.
+  select string_agg(f.sig, ', ') into v_bad
+    from (values ('public.has_course_access(uuid)'), ('public.my_payment_info(text)')) f(sig)
+    left join pg_proc p on p.oid = to_regprocedure(f.sig)
+   where p.oid is null
+      or not p.prosecdef
+      or p.provolatile <> 's'
+      or p.proconfig is distinct from array['search_path=public, pg_temp']::text[]
+      or has_function_privilege('anon', p.oid, 'EXECUTE')
+      or not has_function_privilege('authenticated', p.oid, 'EXECUTE');
+  if v_bad is not null then
+    raise exception 'post-revert config/grant check failed for % (want security definer, stable, search_path=public, pg_temp, execute for authenticated only). Transaction aborted.', v_bad;
   end if;
   raise notice 'Restored % has_course_access + my_payment_info.', case when v_email is null then 'S3' else 'OPEN' end;
 end;

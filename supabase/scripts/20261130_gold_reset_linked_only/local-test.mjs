@@ -141,6 +141,21 @@ check((await defShot()) === openShot, 'B: revert restores the OPEN definitions +
 check((await pay('expN', 'gold-reset')) === 'free', 'B after revert: never-consented Explorer gold-reset = free again');
 await x(APPLY);
 
+// ---- QA P3 (PR85): post-checks also cover config and grants. An execute grant that reaches anon through a role aborts. ----
+await x(`create role leak_role nologin; grant leak_role to anon; grant execute on function public.my_payment_info(text) to leak_role`);
+const leaked = await defShot();
+for (const [name, sql] of [['apply', APPLY], ['revert', REVERT]]) {
+  try { await x(sql); check(false, `${name} post-check aborts when anon can execute my_payment_info`, 'no error'); }
+  catch (e) { check(new RegExp(`post-${name} config/grant check failed for public.my_payment_info`).test(e.message), `${name} post-check aborts when anon can execute my_payment_info`, e.message); await x('rollback').catch(() => {}); }
+  check((await defShot()) === leaked, `${name} aborted on the grant check writes nothing`);
+}
+await x(`revoke execute on function public.my_payment_info(text) from leak_role; revoke leak_role from anon; drop role leak_role`);
+await x(`alter function public.has_course_access(uuid) security invoker`);
+try { await x(REVERT); check(true, 'revert resets a security-invoker drift to security definer (create or replace) and passes the check'); }
+catch (e) { check(false, 'revert after security-invoker drift', e.message); }
+check((await db.query(`select prosecdef from pg_proc where oid = to_regprocedure('public.has_course_access(uuid)')`)).rows[0].prosecdef === true, 'after revert: has_course_access is security definer again');
+await x(APPLY);
+
 // ---- Drift: apply and revert abort and write nothing ----
 await x(`create or replace function public.has_course_access(p_course_id uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select false; $$`);

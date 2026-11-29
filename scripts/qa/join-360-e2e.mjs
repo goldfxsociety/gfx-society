@@ -22,6 +22,8 @@ const SCN = {
   consented: { confirmed: true, consent: true, request: null },
   waiting: { confirmed: true, consent: true, request: { status: "pending", created_at: "2026-11-10T17:00:00Z", ib_name: "Team Ana" } },
   unconfirmed: { confirmed: false, consent: false, request: null },
+  // QA PR85 P2-1: a Linked member (my_membership = active), for the bottom nav check.
+  linked: { confirmed: true, consent: true, request: null, membership: "active" },
   // Different ACCM email still waiting for its confirmation click.
   awaiting: { confirmed: true, consent: true, request: { status: "awaiting_email_confirm", created_at: "2026-11-10T17:00:00Z", has_accm_email: true, accm_confirmed: false, ib_name: null } },
   // QA Q2: same request after the 7-day purge (raw email gone, hash kept, back to pending = Academy email only).
@@ -47,7 +49,7 @@ const mock = http.createServer((req, res) => {
     const m = req.url.match(/^\/rest\/v1\/rpc\/(\w+)/);
     if (m) {
       rpcLog.push(m[1]);
-      if (m[1] === "my_membership") return send(200, "none");
+      if (m[1] === "my_membership") return send(200, s?.membership ?? "none");
       if (m[1] === "my_join_state") return send(200, s ? { consent: s.consent, request: s.request } : null);
       if (m[1] === "record_member_consent") return send(200, "no_match");
       if (m[1] === "submit_access_request") return send(200, "pending");
@@ -180,7 +182,42 @@ try {
       if (scn) lockedHtml[`${path}|${scn}`] = html.replace(/<script[\s\S]*?<\/script>/g, "");
     }
   }
-  check(lockedHtml["/academy|fresh"] === lockedHtml["/academy|waiting"], "locked: Explorer and pending-request users get identical markup");
+  {
+    const [a, b] = [lockedHtml["/academy|fresh"], lockedHtml["/academy|waiting"]];
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    // Streaming order must not depend on timing either: 10 more fetch pairs must all match.
+    const get = async (scn) => (await (await fetch(BASE + "/academy", { headers: { cookie: `${sessionCookie(scn).name}=${sessionCookie(scn).value}` } })).text()).replace(/<script[\s\S]*?<\/script>/g, "");
+    let same = 0;
+    for (let k = 0; k < 10; k++) { const [x1, x2] = await Promise.all([get("fresh"), get("waiting")]); if (x1 === x2 && x1 === a) same++; }
+    check(same === 10, "locked: identical markup on 10 repeated Explorer/pending fetch pairs", `${same}/10`);
+    check(a === b, "locked: Explorer and pending-request users get identical markup", `first diff at ${i}: ${JSON.stringify(a.slice(Math.max(0, i - 150), i + 150))} vs ${JSON.stringify(b.slice(Math.max(0, i - 150), i + 150))}`);
+  }
+  // ---- QA PR85 P2-1 (AC1): the rendered global bottom nav on public pages. Guests, unconfirmed, Explorers (with and
+  // without join consent) and pending-request users get Home / Resources / Community only; Linked also get Academy + Progress.
+  {
+    const NON_LINKED = ["/", "/resources", "/community"];
+    const navOf = (pg) => pg.evaluate(() => [...document.querySelectorAll("[data-global-bottom-nav] a")].map((a) => a.getAttribute("href")));
+    for (const path of ["/", "/accm", "/en/accm", "/resources", "/community", "/broker", "/courses", "/privacy", "/system/join", "/academy"]) {
+      for (const scn of [null, "unconfirmed", "fresh", "consented", "waiting"]) {
+        const pg = await open(path, scn);
+        const hrefs = await navOf(pg);
+        check(JSON.stringify(hrefs) === JSON.stringify(NON_LINKED), `nav ${path} (${scn ?? "guest"}): Home/Resources/Community only, no /academy or /dashboard`, JSON.stringify(hrefs));
+        if (path === "/") {
+          const any = await pg.evaluate(() => [...document.querySelectorAll('a[href^="/academy"], a[href^="/dashboard"]')].map((a) => a.getAttribute("href")));
+          check(any.length === 0, `home (${scn ?? "guest"}): no /academy or /dashboard link anywhere on the page (AC1)`, JSON.stringify(any));
+          const raw = await (await fetch(BASE + "/", { headers: scn ? { cookie: `${sessionCookie(scn).name}=${sessionCookie(scn).value}` } : {} })).text();
+          check(!/href="\/(academy|dashboard)"/.test(raw), `home (${scn ?? "guest"}): server HTML has no /academy or /dashboard link`);
+        }
+        await pg.close();
+      }
+    }
+    for (const path of ["/", "/resources"]) {
+      const pg = await open(path, "linked");
+      const hrefs = await navOf(pg);
+      check(JSON.stringify(hrefs) === JSON.stringify(["/", "/academy", "/resources", "/community", "/dashboard"]), `nav ${path} (Linked): Academy + Progress shown`, JSON.stringify(hrefs));
+      await pg.close();
+    }
+  }
   p = await open("/academy/gold-starter");
   {
     const r = await layout(p, "locked guest", { risk: 0 });
