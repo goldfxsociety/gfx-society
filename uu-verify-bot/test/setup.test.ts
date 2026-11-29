@@ -44,7 +44,7 @@ describe("setup-server --dry-run plan", () => {
     expect(BASE_ROLES).toEqual(["Unverified", "FREE", "VIP", "Sub-IB", "Coach", "Admin / Mod", "Line: Coach Mike", "Line: GFX"]);
     expect(plan.roles.some((r) => r.name === "UU Bot")).toBe(false);
     expect(plan.channels.map((c) => c.name)).toEqual([
-      "start-here", "verify", "education", "community", "market-talk", PRO_INDICATOR_LIVE_NAME, "ai-signals", "sub-ib-leaders", "admin-log", "review-coach-mike", "review-gfx",
+      "start-here", "verify", "education", "community", "market-talk", PRO_INDICATOR_LIVE_NAME, "ai-signals", "pro-indicator-guide", "sub-ib-leaders", "admin-log", "review-coach-mike", "review-gfx",
     ]);
     expect(plan.channels.every((c) => c.action === "create")).toBe(true);
   });
@@ -78,10 +78,15 @@ describe("setup-server --dry-run plan", () => {
     }
     const live = `#${PRO_INDICATOR_LIVE_NAME}`;
     expect(matrix[live]!.viewers).toContain("VIP");
+    expect(matrix[live]!.viewers).toContain("Sub-IB");
     expect(matrix[live]!.viewers).not.toContain("FREE");
     expect(matrix[live]!.viewers).not.toContain("Unverified");
     expect(matrix["#ai-signals"]!.viewers).toContain("VIP");
+    expect(matrix["#ai-signals"]!.viewers).toContain("Sub-IB");
     expect(matrix["#ai-signals"]!.viewers).not.toContain("FREE");
+    expect(matrix["#pro-indicator-guide"]!.viewers).toContain("VIP");
+    expect(matrix["#pro-indicator-guide"]!.viewers).toContain("Sub-IB");
+    expect(matrix["#pro-indicator-guide"]!.viewers).not.toContain("FREE");
     expect(plan.channels.find((c) => c.key === "ai_signals")!.topic).toBe("Education lang, not financial advice. Max 1% risk per trade.");
     expect(plan.channels.find((c) => c.key === "pro_indicator")!.topic).toBeUndefined();
     expect(matrix["#sub-ib-leaders"]!.viewers.sort()).toEqual(["Admin / Mod", "Coach", "Sub-IB", "bot"].sort());
@@ -184,7 +189,7 @@ describe("role order warning", () => {
     };
     const res = await executePlan(plan, ids, api);
     expect(created.filter((c) => c.startsWith("role:"))).toHaveLength(8);
-    expect(created.filter((c) => c.startsWith("ch:"))).toHaveLength(11);
+    expect(created.filter((c) => c.startsWith("ch:"))).toHaveLength(12);
     expect(created.some((c) => /general|Text Channels|Voice Channels/.test(c))).toBe(false);
     for (const id of ["DEFAULT_TEXT_CATEGORY", "DEFAULT_VOICE_CATEGORY", "DEFAULT_GENERAL_TEXT", "DEFAULT_GENERAL_VOICE"]) {
       const p = puts.filter((x) => x.channelId === id);

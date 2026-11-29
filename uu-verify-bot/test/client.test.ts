@@ -24,52 +24,61 @@ async function click(w: World, customId: string, userId: string, roles: string[]
 }
 
 describe("Client ako: open modal", () => {
-  it("shows privacy notice, 6-digit User ID, FREE only for Unverified, display-name dropdown + transfer option, image upload", async () => {
+  it("stale uu:client button does not open the old combined modal", async () => {
     const w = world();
-    const r = (await handleInteraction(button(CID.client, IDS.member, []), w.deps, w.ctx)) as any;
-    expect(r.type).toBe(9);
-    const comps = r.data.components;
-    expect(comps).toHaveLength(5);
-    expect(comps[0]).toEqual({ type: 10, content: PRIVACY_NOTICE });
-    expect(comps[1].component).toMatchObject({ custom_id: CID.fAccm, min_length: 6, max_length: 6 });
-    expect(comps[2].component.options.map((o: any) => o.value)).toEqual(["free"]);
-    const opts = comps[3].component.options;
-    expect(opts.map((o: any) => o.label)).toEqual(["Ben", "Coach Mike", TRANSFER_OPTION_LABEL]);
-    expect(JSON.stringify(r)).not.toContain("goldfx.society@gmail.com"); // IB email never in a dropdown
-    expect(comps[4].component).toMatchObject({ type: 19, custom_id: CID.fShot, file_types: ["image"], max_values: 1 });
+    const r = await handleInteraction(button(CID.client, IDS.member, []), w.deps, w.ctx);
+    expect(ephemeralText(r)).toBe(MSG.staleClient);
   });
 
-  it("FREE member gets VIP only, pre-filled User ID and referring IB preselected; VIP member outside the window is told they are VIP", async () => {
+  it("Free access shows privacy notice, 6-digit User ID, display-name dropdown + transfer option, and no file upload", async () => {
+    const w = world();
+    const r = (await handleInteraction(button(CID.free, IDS.member, []), w.deps, w.ctx)) as any;
+    expect(r.type).toBe(9);
+    const comps = r.data.components;
+    expect(comps).toHaveLength(3);
+    expect(r.data.title).toBe("Free access");
+    expect(comps[0]).toEqual({ type: 10, content: PRIVACY_NOTICE });
+    expect(comps[1].component).toMatchObject({ custom_id: CID.fAccm, min_length: 6, max_length: 6 });
+    const opts = comps[2].component.options;
+    expect(opts.map((o: any) => o.label)).toEqual(["Ben", "Coach Mike", TRANSFER_OPTION_LABEL]);
+    expect(JSON.stringify(r)).not.toContain("goldfx.society@gmail.com"); // IB email never in a dropdown
+    expect(JSON.stringify(r)).not.toContain(CID.fShot);
+    expect(JSON.stringify(r)).not.toContain(CID.fType);
+  });
+
+  it("FREE member gets VIP modal with pre-filled User ID and referring IB; VIP member outside the window is told they are VIP", async () => {
     const w = world();
     w.d1.sqlite.exec(`INSERT INTO members (discord_user_id, accm_user_id, referring_ib_line_id, tier) VALUES ('${IDS.member}', '123456', 2, 'free')`);
-    const r = (await handleInteraction(button(CID.client, IDS.member, [freeRole]), w.deps, w.ctx)) as any;
-    expect(r.data.components[2].component.options.map((o: any) => o.value)).toEqual(["vip"]);
+    const r = (await handleInteraction(button(CID.vip, IDS.member, [freeRole]), w.deps, w.ctx)) as any;
+    expect(r.type).toBe(9);
+    expect(r.data.title).toBe("VIP application");
     expect(r.data.components[1].component.value).toBe("123456");
-    expect(r.data.components[3].component.options.find((o: any) => o.default)?.value).toBe("2");
-    const v = await handleInteraction(button(CID.client, IDS.member, [freeRole, vipRole]), w.deps, w.ctx);
+    expect(r.data.components[2].component.options.find((o: any) => o.default)?.value).toBe("2");
+    expect(r.data.components[3].component).toMatchObject({ type: 19, custom_id: CID.fShot, file_types: ["image"], max_values: 1 });
+    const v = await handleInteraction(button(CID.vip, IDS.member, [freeRole, vipRole]), w.deps, w.ctx);
     expect(ephemeralText(v)).toBe(MSG.alreadyVip);
     // In the 7-day window before the 1st (Asia/Manila) a VIP can reverify.
     w.clock.now = new Date("2026-11-23T16:30:00.000Z"); // 24 Nov 00:30 Manila
-    const v2 = (await handleInteraction(button(CID.client, IDS.member, [freeRole, vipRole]), w.deps, w.ctx)) as any;
+    const v2 = (await handleInteraction(button(CID.vip, IDS.member, [freeRole, vipRole]), w.deps, w.ctx)) as any;
     expect(v2.type).toBe(9);
   });
 
   it("only works in #verify", async () => {
     const w = world();
-    const r = await handleInteraction(button(CID.client, IDS.member, [], IDS.adminLog), w.deps, w.ctx);
+    const r = await handleInteraction(button(CID.free, IDS.member, [], IDS.adminLog), w.deps, w.ctx);
     expect(ephemeralText(r)).toBe(MSG.wrongChannel(IDS.verify));
   });
 
-  it("over 24 active lines: points to /verify-client search instead of a truncated dropdown", async () => {
+  it("over 24 active lines: points to /verify-free search instead of a truncated dropdown", async () => {
     const w = world();
     for (let n = 0; n < 23; n++) {
       w.d1.sqlite.exec(`INSERT INTO ib_lines (slug, display_name, discord_user_id, upline_line_id, role_id, review_channel_id) VALUES ('l${n}', 'IB ${n}', '6000000000000000${String(n).padStart(2, "0")}', 1, '310000000000000001', '410000000000000001')`);
     }
-    const r = await handleInteraction(button(CID.client, IDS.member, []), w.deps, w.ctx);
-    expect(ephemeralText(r)).toBe(MSG.tooManyLinesClient);
+    const r = await handleInteraction(button(CID.free, IDS.member, []), w.deps, w.ctx);
+    expect(ephemeralText(r)).toBe(MSG.tooManyLinesFree);
     // autocomplete search still finds every line by display name, plus the transfer option
     const ac = (await handleInteraction(
-      { id: nextInteractionId(), application_id: IDS.app, type: 4, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-client", options: [{ name: "referring_ib", type: 3, value: "IB 2", focused: true }] } },
+      { id: nextInteractionId(), application_id: IDS.app, type: 4, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-free", options: [{ name: "referring_ib", type: 3, value: "IB 2", focused: true }] } },
       w.deps,
       w.ctx,
     )) as any;
@@ -78,13 +87,13 @@ describe("Client ako: open modal", () => {
     expect(ac.data.choices.at(-1).name).toBe(TRANSFER_OPTION_LABEL);
     // /verify-client with a chosen IB opens the modal without the dropdown
     const m = (await handleInteraction(
-      { id: nextInteractionId(), application_id: IDS.app, type: 2, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-client", options: [{ name: "referring_ib", type: 3, value: "2" }] } },
+      { id: nextInteractionId(), application_id: IDS.app, type: 2, token: "t", guild_id: IDS.guild, channel_id: IDS.verify, member: member(IDS.member, []), data: { name: "verify-free", options: [{ name: "referring_ib", type: 3, value: "2" }] } },
       w.deps,
       w.ctx,
     )) as any;
     expect(m.type).toBe(9);
-    expect(m.data.custom_id).toBe(`${CID.clientSubmit}:2`);
-    expect(m.data.components).toHaveLength(4);
+    expect(m.data.custom_id).toBe(`${CID.freeSubmit}:2`);
+    expect(m.data.components).toHaveLength(2);
   });
 });
 

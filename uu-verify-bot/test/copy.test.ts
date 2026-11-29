@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as C from "../src/copy";
 import { clientModal, commandDefinitions, denyCodesFor, ibModal, reviewButtons, startHerePanel, verifyPanel } from "../src/payloads";
 
-const allCopy = () => (Object.values(C) as unknown[]).filter((v): v is string => typeof v === "string").join("\n") + JSON.stringify(C.MSG) + JSON.stringify(commandDefinitions());
+const allCopy = () => (Object.values(C) as unknown[]).filter((v): v is string => typeof v === "string").join("\n") + JSON.stringify(C.MSG) + JSON.stringify(C.PATH) + JSON.stringify(commandDefinitions());
 
 describe("member-facing copy", () => {
   it("never uses banned phrasing (demo first, income / win-rate / profit claims, guarantees)", () => {
@@ -16,7 +16,7 @@ describe("member-facing copy", () => {
 
   it("risk line is on the VIP approved DM and is exact", () => {
     expect(C.SPEC_RISK_LINE).toBe("Education lang, not financial advice. Max 1% risk per trade.");
-    expect(C.SPEC_VIP_APPROVED).toContain("Education lang ito, not financial advice. Max 1% risk per trade.");
+    expect(C.SPEC_VIP_APPROVED).toContain("Education lang, not financial advice. Max 1% risk per trade.");
   });
 
   it("transfer copy carries the ACCM transfer emails, subject and GFX IB email", () => {
@@ -30,11 +30,13 @@ describe("member-facing copy", () => {
     expect(C.deniedDm("X")).toBe("Hindi na-approve ang verification mo.\n\nDahilan: X\n\nPwede kang mag-submit ulit kapag ready na.");
   });
 
-  it("#verify panel: Client ako + IB ako buttons, both §10 blocks and the privacy notice; #start-here has welcome + privacy", () => {
+  it("#verify panel: five buttons on two rows, approved body, privacy notice; #start-here has welcome + privacy", () => {
     const p = verifyPanel();
-    expect(p.components[0]!.components.map((b) => b.label)).toEqual(["Client ako", "IB ako"]);
-    expect(p.content).toContain(C.SPEC_CLIENT_AKO);
-    expect(p.content).toContain(C.SPEC_IB_AKO);
+    expect(p.components).toHaveLength(2);
+    expect(p.components[0]!.components.map((b) => b.label)).toEqual([C.BTN_FREE, C.BTN_VIP, C.BTN_BM]);
+    expect(p.components[1]!.components.map((b) => b.label)).toEqual([C.BTN_IB, C.BTN_START]);
+    expect(p.content).toContain("Paano mag-verify sa Universe Unlimited");
+    expect(p.content).toContain("Black Mamba");
     expect(p.content).toContain(C.PRIVACY_NOTICE);
     expect(startHerePanel().content).toBe(`${C.SPEC_START_HERE}\n\n${C.PRIVACY_NOTICE}`);
     expect(C.PRIVACY_NOTICE).toBe(
@@ -44,7 +46,7 @@ describe("member-facing copy", () => {
 
   it("VIP reminder is the 22 Nov signed-off text (no 'lahat ng'; includes the keep-VIP clause)", () => {
     expect(C.SPEC_REMINDER).toBe(
-      "Paalala: sa 1st ng susunod na buwan, babalik sa FREE ang VIP roles.\n\nKung gusto mong manatiling VIP, mag-reverify bago mag-1st. Kapag na-approve, hindi ka kasama sa reset. Screenshot lang na $50 o more ang deposit o balance mo. Pwede mong i-crop ang ibang details.",
+      "Paalala: sa 1st ng susunod na buwan, babalik sa FREE ang VIP roles.\n\nKung gusto mong manatiling VIP, i-tap ang **VIP application** bago mag-1st. Kapag na-approve, hindi ka kasama sa reset. Screenshot lang na $50 o more ang deposit o balance mo. Pwede mong i-crop ang ibang details.",
     );
     expect(C.SPEC_REMINDER).not.toContain("lahat ng");
   });
@@ -66,6 +68,7 @@ describe("member-facing copy", () => {
     const deletion = "Buburahin ang screenshot pagkatapos ng decision.";
     expect(C.MODAL.shotDescFree.length).toBeLessThanOrEqual(LIMIT);
     expect(C.MODAL.shotDescVip.length).toBeLessThanOrEqual(LIMIT);
+    expect(C.MODAL.shotDescBm.length).toBeLessThanOrEqual(LIMIT);
     expect(`${C.MODAL.shotDescFree} ${deletion}`.length).toBeGreaterThan(LIMIT);
     expect(`${C.MODAL.shotDescVip} ${deletion}`.length).toBeGreaterThan(LIMIT);
     expect(C.MODAL.shotDescFree).toBe("Verified status mo. Pwede mong i-crop ang ibang details.");
@@ -93,8 +96,11 @@ describe("member-facing copy", () => {
 
   it("review buttons: VIP says 'Approve VIP ($50+)'; IB cards add the admin-only email button", () => {
     expect(JSON.stringify(reviewButtons("700000000000000001", "vip"))).toContain("Approve VIP ($50+)");
+    expect(JSON.stringify(reviewButtons("700000000000000001", "bm"))).not.toContain("Approve VIP ($50+)");
     expect(JSON.stringify(reviewButtons("700000000000000001", "free"))).not.toContain("View IB Email");
     expect(JSON.stringify(reviewButtons("700000000000000001", "ib"))).toContain("Admin: View IB Email");
     expect(denyCodesFor("free")).toEqual(["wrong_ib", "not_tree", "unclear", "duplicate", "other"]);
+    expect(denyCodesFor("bm")).toEqual(["wrong_ib", "not_tree", "unclear", "duplicate", "other"]);
+    expect(commandDefinitions().map((c) => c.name)).toEqual(["uu-status", "verify-free", "verify-vip", "verify-bm", "verify-client", "verify-ib"]);
   });
 });

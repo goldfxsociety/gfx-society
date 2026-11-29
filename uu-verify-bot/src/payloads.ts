@@ -1,9 +1,15 @@
 /** Pure builders for Discord payloads (unit-tested). Never include an ACCM IB email in anything built here. */
 import {
-  BTN_CLIENT,
+  BTN_BM,
+  BTN_FREE,
   BTN_IB,
+  BTN_START,
+  BTN_VIP,
   DENY_LABELS,
   MODAL,
+  PATH,
+  PATH_OPTIONS,
+  PATH_PROMPT,
   PRIVACY_NOTICE,
   START_HERE_PANEL,
   TRANSFER_OPTION_LABEL,
@@ -13,9 +19,17 @@ import {
 import { ButtonStyle, CallbackType, ComponentType, EPHEMERAL, type AppType, type IbLine } from "./types";
 
 export const CID = {
-  client: "uu:client",
+  client: "uu:client", // stale leftover custom_id
+  free: "uu:free",
+  vip: "uu:vip",
+  bm: "uu:bm",
   ib: "uu:ib",
-  clientSubmit: "uu:cs", // + optional ":{lineId}" (slash-command fallback with a fixed IB)
+  start: "uu:start",
+  startPick: "uu:start:pick",
+  clientSubmit: "uu:cs", // leftover in-flight Client ako modal
+  freeSubmit: "uu:fs", // + optional ":{lineId}"
+  vipSubmit: "uu:vs", // + optional ":{lineId}"
+  bmSubmit: "uu:bs",
   ibSubmit: "uu:is", // + optional ":{lineId}"
   approve: "uu:ap:",
   deny: "uu:dn:",
@@ -133,6 +147,128 @@ export function clientModal(x: ClientModalInput) {
   };
 }
 
+
+export interface LineModalInput {
+  lines: IbLine[];
+  defaultLineId: number | null;
+  prefillAccm: string | null;
+  /** Slash-command fallback: IB already chosen, so no dropdown in the modal. */
+  fixedLineId?: number | null;
+}
+
+function accmField(prefillAccm: string | null) {
+  return {
+    type: ComponentType.LABEL,
+    label: MODAL.accmLabel,
+    description: MODAL.accmDesc,
+    component: {
+      type: ComponentType.TEXT_INPUT,
+      custom_id: CID.fAccm,
+      style: 1,
+      min_length: 6,
+      max_length: 6,
+      required: true,
+      ...(prefillAccm ? { value: prefillAccm } : {}),
+    },
+  };
+}
+
+function lineField(x: LineModalInput) {
+  const byId = new Map(x.lines.map((l) => [l.id, l]));
+  return {
+    type: ComponentType.LABEL,
+    label: MODAL.lineLabel,
+    description: MODAL.lineDesc,
+    component: {
+      type: ComponentType.STRING_SELECT,
+      custom_id: CID.fLine,
+      required: true,
+      min_values: 1,
+      max_values: 1,
+      options: [
+        ...lineOptions(x.lines.slice(0, MAX_LINES_IN_SELECT), x.defaultLineId, byId),
+        { label: TRANSFER_OPTION_LABEL, value: TRANSFER_OPTION_VALUE },
+      ],
+    },
+  };
+}
+
+function shotField(description: string) {
+  return {
+    type: ComponentType.LABEL,
+    label: MODAL.shotLabel,
+    description,
+    component: { type: ComponentType.FILE_UPLOAD, custom_id: CID.fShot, min_values: 1, max_values: 1, required: true, file_types: ["image"] },
+  };
+}
+
+export function freeModal(x: LineModalInput) {
+  const components: unknown[] = [{ type: ComponentType.TEXT_DISPLAY, content: PRIVACY_NOTICE }, accmField(x.prefillAccm)];
+  if (!x.fixedLineId) components.push(lineField(x));
+  return {
+    type: CallbackType.MODAL,
+    data: { custom_id: x.fixedLineId ? `${CID.freeSubmit}:${x.fixedLineId}` : CID.freeSubmit, title: MODAL.freeTitle, components },
+  };
+}
+
+export function vipModal(x: LineModalInput) {
+  const components: unknown[] = [{ type: ComponentType.TEXT_DISPLAY, content: PRIVACY_NOTICE }, accmField(x.prefillAccm)];
+  if (!x.fixedLineId) components.push(lineField(x));
+  components.push(shotField(MODAL.shotDescVip));
+  return {
+    type: CallbackType.MODAL,
+    data: { custom_id: x.fixedLineId ? `${CID.vipSubmit}:${x.fixedLineId}` : CID.vipSubmit, title: MODAL.vipTitle, components },
+  };
+}
+
+export function bmModal(x: { prefillAccm: string | null }) {
+  return {
+    type: CallbackType.MODAL,
+    data: {
+      custom_id: CID.bmSubmit,
+      title: MODAL.bmTitle,
+      components: [
+        { type: ComponentType.TEXT_DISPLAY, content: PRIVACY_NOTICE },
+        accmField(x.prefillAccm),
+        shotField(MODAL.shotDescBm),
+      ],
+    },
+  };
+}
+
+export function startPicker() {
+  return {
+    type: CallbackType.CHANNEL_MESSAGE_WITH_SOURCE,
+    data: {
+      content: PATH_PROMPT,
+      flags: EPHEMERAL,
+      allowed_mentions: NO_MENTIONS,
+      components: [
+        {
+          type: ComponentType.ACTION_ROW,
+          components: [
+            {
+              type: ComponentType.STRING_SELECT,
+              custom_id: CID.startPick,
+              min_values: 1,
+              max_values: 1,
+              options: PATH_OPTIONS.map((o) => ({ label: o.label, value: o.value })),
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+export function startPickReply(value: string) {
+  const content = value in PATH ? PATH[value as keyof typeof PATH] : PATH.help;
+  return {
+    type: CallbackType.UPDATE_MESSAGE,
+    data: { content, components: [], allowed_mentions: NO_MENTIONS },
+  };
+}
+
 export function ibModal(x: { lines: IbLine[]; defaultLineId: number | null; fixedLineId?: number | null }) {
   const byId = new Map(x.lines.map((l) => [l.id, l]));
   const components: unknown[] = [
@@ -167,6 +303,7 @@ export function ibModal(x: { lines: IbLine[]; defaultLineId: number | null; fixe
 export function denyCodesFor(type: AppType): string[] {
   if (type === "ib") return ["wrong_upline", "not_tree", "duplicate_email", "other"];
   if (type === "vip") return ["wrong_ib", "not_tree", "unclear", "below_min", "duplicate", "other"];
+  // free and bm: screenshot may be unclear on bm; free has no funds shot but unclear stays unused on free cards
   return ["wrong_ib", "not_tree", "unclear", "duplicate", "other"];
 }
 
@@ -217,8 +354,16 @@ export function verifyPanel() {
       {
         type: ComponentType.ACTION_ROW,
         components: [
-          { type: ComponentType.BUTTON, style: ButtonStyle.PRIMARY, label: BTN_CLIENT, custom_id: CID.client },
+          { type: ComponentType.BUTTON, style: ButtonStyle.PRIMARY, label: BTN_FREE, custom_id: CID.free },
+          { type: ComponentType.BUTTON, style: ButtonStyle.PRIMARY, label: BTN_VIP, custom_id: CID.vip },
+          { type: ComponentType.BUTTON, style: ButtonStyle.PRIMARY, label: BTN_BM, custom_id: CID.bm },
+        ],
+      },
+      {
+        type: ComponentType.ACTION_ROW,
+        components: [
           { type: ComponentType.BUTTON, style: ButtonStyle.SECONDARY, label: BTN_IB, custom_id: CID.ib },
+          { type: ComponentType.BUTTON, style: ButtonStyle.SECONDARY, label: BTN_START, custom_id: CID.start },
         ],
       },
     ],
@@ -227,17 +372,40 @@ export function verifyPanel() {
 
 export const startHerePanel = () => ({ content: START_HERE_PANEL, allowed_mentions: NO_MENTIONS });
 
-/** Guild slash commands. /verify-client and /verify-ib are the search fallback when there are more than 24 lines. */
+/** Guild slash commands. /verify-free and /verify-vip are the search fallback when there are more than 24 lines. */
 export function commandDefinitions() {
+  const ibOpt = (name: string, description: string) => ({ type: 3, name, description, required: true, autocomplete: true });
   return [
     { name: "uu-status", type: 1, description: "Tingnan ang status ng huling application mo (ikaw lang ang makakakita).", contexts: [0], integration_types: [0] },
     {
-      name: "verify-client",
+      name: "verify-free",
       type: 1,
-      description: "Client ako: hanapin ang referring IB mo kapag marami na sa list.",
+      description: "Free access: hanapin ang referring IB mo kapag marami na sa list.",
       contexts: [0],
       integration_types: [0],
-      options: [{ type: 3, name: "referring_ib", description: "Discord display name ng referring IB mo", required: true, autocomplete: true }],
+      options: [ibOpt("referring_ib", "Discord display name ng referring IB mo")],
+    },
+    {
+      name: "verify-vip",
+      type: 1,
+      description: "VIP application: hanapin ang referring IB mo kapag marami na sa list.",
+      contexts: [0],
+      integration_types: [0],
+      options: [ibOpt("referring_ib", "Discord display name ng referring IB mo")],
+    },
+    {
+      name: "verify-bm",
+      type: 1,
+      description: "Black Mamba: FREE role muna, tapos screenshot ng bot sa MT5.",
+      contexts: [0],
+      integration_types: [0],
+    },
+    {
+      name: "verify-client",
+      type: 1,
+      description: "Na-update: gamitin ang /verify-free, /verify-vip, o /verify-bm.",
+      contexts: [0],
+      integration_types: [0],
     },
     {
       name: "verify-ib",
@@ -245,7 +413,7 @@ export function commandDefinitions() {
       description: "IB ako: hanapin ang upline IB mo kapag marami na sa list.",
       contexts: [0],
       integration_types: [0],
-      options: [{ type: 3, name: "upline_ib", description: "Discord display name ng upline IB mo", required: true, autocomplete: true }],
+      options: [ibOpt("upline_ib", "Discord display name ng upline IB mo")],
     },
   ];
 }

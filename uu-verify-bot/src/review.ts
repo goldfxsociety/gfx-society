@@ -6,6 +6,7 @@ import {
   dmFallback,
   MSG,
   SPEC_FREE_APPROVED,
+  SPEC_BM_APPROVED,
   SPEC_IB_APPROVED_FROM_CLIENT,
   SPEC_IB_APPROVED_NEW,
   SPEC_TRANSFER,
@@ -135,6 +136,12 @@ export async function runApprove(i: Interaction, chk: Extract<ReviewerCheck, { o
       await approveIb(i, chk, deps);
       return;
     }
+    if (app.type === "bm") {
+      const dupBm = app.accm_user_id ? await deps.db.accmUsedByOther(app.accm_user_id, app.applicant_discord_id) : false;
+      if ((flags.includes("dup_user_id") || dupBm) && !chk.admin) return void (await notice(deps, i, MSG.needAdminDupUserId));
+      await approveBm(i, chk, deps, flags.includes("dup_user_id") || dupBm);
+      return;
+    }
     // Duplicate User ID: only an Admin / Mod may approve (override); re-checked live.
     const dupNow = await deps.db.accmUsedByOther(app.accm_user_id!, app.applicant_discord_id);
     if ((flags.includes("dup_user_id") || dupNow) && !chk.admin) return void (await notice(deps, i, MSG.needAdminDupUserId));
@@ -189,6 +196,39 @@ async function approveClient(i: Interaction, chk: Extract<ReviewerCheck, { ok: t
   await adminLog(
     deps,
     logLine(app.type === "vip" ? "APPROVED VIP (above minimum)" : "APPROVED FREE", app, actorId, [
+      `line ${target?.display_name ?? "?"}`,
+      override ? "admin override: duplicate User ID" : "",
+      dmOk ? "" : "DM closed",
+    ].filter(Boolean)),
+  );
+  await deleteCard(deps, won);
+}
+
+
+async function approveBm(i: Interaction, chk: Extract<ReviewerCheck, { ok: true }>, deps: Deps, override: boolean) {
+  const { cfg, db } = deps;
+  const { app, actorId } = chk;
+  const gm = await deps.discord.getMember(cfg.guildId, app.applicant_discord_id);
+  if (!gm) return closeMemberLeft(deps, i, app, actorId);
+  const nowIso = deps.now().toISOString();
+  // vip_above_min must stay NULL (CHECK: only VIP rows may set it). Do not change tier.
+  const won = await db.decide(app.id, "approved", actorId, nowIso, override ? "admin_override_duplicate" : null, null);
+  if (!won) return void (await notice(deps, i, MSG.alreadyDecided));
+  const target = app.target_ib_line_id !== null ? await db.getLine(app.target_ib_line_id) : null;
+  try {
+    await addRoles(deps, app.applicant_discord_id, gm.roles, [cfg.blackMambaRoleId], []);
+  } catch (e) {
+    log("role assign failed", e);
+    await db.undecide(app.id, app.escalate_after_at);
+    await db.log({ applicationId: app.id, action: "role_error", actorId, targetId: app.applicant_discord_id }, nowIso);
+    await adminLog(deps, logLine("ERROR: role assign failed (check bot role order)", app, actorId));
+    return void (await notice(deps, i, MSG.roleFailed));
+  }
+  await db.log({ applicationId: app.id, action: "approved", actorId, targetId: app.applicant_discord_id, lineId: app.target_ib_line_id, reasonCode: override ? "admin_override_duplicate" : null }, nowIso);
+  const dmOk = await notifyMember(deps, app.applicant_discord_id, SPEC_BM_APPROVED);
+  await adminLog(
+    deps,
+    logLine("APPROVED BLACK MAMBA", app, actorId, [
       `line ${target?.display_name ?? "?"}`,
       override ? "admin override: duplicate User ID" : "",
       dmOk ? "" : "DM closed",
