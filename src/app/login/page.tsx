@@ -21,7 +21,7 @@ import {
 // Friendly message when /auth/callback bounced here (QA L3).
 const CALLBACK_ERRORS: Record<string, string> = {
   link_invalid:
-    "That sign-in link is invalid or has expired. Please log in again or request a new link.",
+    "That sign-in link is invalid or has expired. Kung na-confirm mo na ang email mo, log in with your password below.",
   missing_code: "That sign-in link is incomplete. Please log in below.",
 };
 

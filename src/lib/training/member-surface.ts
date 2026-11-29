@@ -45,8 +45,8 @@ export function memberCourseState(
   done: number,
 ): SurfaceCard {
   if (membership === "none") {
-    // S8: a delisted owner keeps a bought course. Sprint 3: the DB answers 'free' for Gold Reset to a consented
-    // Explorer only; everything else is the join door ("verify": consent for Gold Reset, "Link" for paid courses).
+    // S8: a delisted owner keeps a bought course. The DB answers 'free' for Gold Reset to a confirmed
+    // Explorer; everything else is the join door ("verify" for logged out / unconfirmed, "Link" for paid courses).
     if (pay === "approved") return "owned";
     if (pay !== "free") return "verify";
   }

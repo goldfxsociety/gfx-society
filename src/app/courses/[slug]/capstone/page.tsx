@@ -21,8 +21,8 @@ export default async function CapstonePage({ params }: { params: Promise<{ slug:
   const { loggedIn, membership } = await getMembership();
   if (!loggedIn) redirect(`/login?next=/courses/${slug}/capstone`);
   const info = await getPaymentInfo(slug);
-  // S8 = A: a removed member keeps the capstone of a bought course. Sprint 3: a consented Explorer gets the Gold Reset
-  // capstone (the DB answers "free" only then).
+  // S8 = A: a removed member keeps the capstone of a bought course. A confirmed Explorer gets the Gold Reset
+  // capstone (the DB answers "free").
   if (membership === "none" && info.state !== "approved" && info.state !== "free") redirect(joinPath(`/courses/${slug}/capstone`));
   if (!info.course_id) redirect(`/courses/${slug}`);
   const supabase = await createClient();

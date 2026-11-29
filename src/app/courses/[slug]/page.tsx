@@ -107,7 +107,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </section>
 
       <section className="flex flex-col gap-2">
-        {/* Sprint 3 (explorer-linked-tiers-spec §2.4): Gold Reset = consent first, then free; paid = Link, never Buy. */}
+        {/* Gold Reset is free for a confirmed Explorer; paid = Link, never Buy. Logged out / unconfirmed still use the join door. */}
         {v.state === "verify" && isExplorerCourse(slug) && (
           <Link href={joinPath(`/courses/${slug}`)} className={gold}>{ME.heroEmpty}</Link>
         )}
