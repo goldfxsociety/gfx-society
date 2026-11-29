@@ -209,13 +209,16 @@ await t("privacy: v1.5 served now (flag live); v1.4 kept as rollback history; th
   // Drift guard: removing the v1.5-only lines from v1.5 and the replaced lines from v1.4 leaves identical text.
   const a = v14.split("\n"), b = v15.split("\n");
   const uuWho = (l) => /^GoldFX Society \("GFX", "we", "us"\) operates https:\/\/gfx-society\.vercel\.app/.test(l);
-  const v15only = (l) => uuWho(l) || /Version: 1\.5|What changed in v1\.5|^\| Google LLC \(Gmail\)|^\| Different ACCM email waiting|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
-  const v14only = (l) => uuWho(l) || /Version: 1\.4|What changed in v1\.4\.1|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
+  // P2-1: live/rollback summary + §2 + Discord Inc. row now use partner-community / #verify wording; v1.5 history stays as-is.
+  const uuPartner = (l) => /^\*\*Taglish summary:\*\*/.test(l) || /^### (Discord community join application|Joining the Discord community)$/.test(l) || /Discord community namin|hihingin ng join application|admins of our Discord community|Discord server namin|^Optional ito\. Kung mag-a-apply ka for the \*\*members-only role\*\*/.test(l) || /^We use these answers \*\*only to verify/.test(l) || /^The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link\./.test(l) || /^Ihanda ang ACCM User ID mo\. Sa server, pumunta sa #verify\./.test(l) || /^We do \*\*not\*\* ask for your phone number/.test(l) || /^\| Discord Inc\. \|/.test(l);
+  const v15only = (l) => uuWho(l) || uuPartner(l) || /Version: 1\.5|What changed in v1\.5|^\| Google LLC \(Gmail\)|^\| Different ACCM email waiting|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
+  const v14only = (l) => uuWho(l) || uuPartner(l) || /Version: 1\.4|What changed in v1\.4\.1|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
   assert.deepEqual(b.filter((l) => !v15only(l)).filter((l, i, arr) => !(l === "" && arr[i - 1] === "")), a.filter((l) => !v14only(l)).filter((l, i, arr) => !(l === "" && arr[i - 1] === "")));
 });
 await t("privacy v1.6 = v1.5 plus only the request-cadence lines (drift guard; every v1.5 mailer passage kept)", async () => {
   const v15 = read("src/content/legal/privacy-notice-v1.5.md").split("\n"), v16 = read("src/content/legal/privacy-notice-v1.6.md").split("\n");
-  const changed = (l) => /^Last updated:|What changed in v1\.6|What changed in v1\.7|^GoldFX Society \("GFX", "we", "us"\) operates https:\/\/gfx-society\.vercel\.app|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
+  const uuPartner = (l) => /^\*\*Taglish summary:\*\*/.test(l) || /^### (Discord community join application|Joining the Discord community)$/.test(l) || /Discord community namin|hihingin ng join application|admins of our Discord community|Discord server namin|^Optional ito\. Kung mag-a-apply ka for the \*\*members-only role\*\*/.test(l) || /^We use these answers \*\*only to verify/.test(l) || /^The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link\./.test(l) || /^Ihanda ang ACCM User ID mo\. Sa server, pumunta sa #verify\./.test(l) || /^We do \*\*not\*\* ask for your phone number/.test(l) || /^\| Discord Inc\. \|/.test(l);
+  const changed = (l) => uuPartner(l) || /^Last updated:|What changed in v1\.6|What changed in v1\.7|^GoldFX Society \("GFX", "we", "us"\) operates https:\/\/gfx-society\.vercel\.app|^- \*\*Access request \(optional\):\*\*|^\| Trading System access request/.test(l);
   const norm = (a) => a.filter((l) => !changed(l)).filter((l, i, arr) => !(l === "" && arr[i - 1] === ""));
   assert.deepEqual(norm(v16), norm(v15));
   const v16s = v16.join("\n");

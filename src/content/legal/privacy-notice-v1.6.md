@@ -1,10 +1,10 @@
 # GFX Society Privacy Notice
 
-**Taglish summary:** Kinokolekta lang namin ang pangalan, email, trading experience level mo, at basic usage data ng site para maibigay ang Academy at education emails. Hindi namin ibinebenta o shine-share ang data mo sa brokers unless pumayag ka. Pwede mong i-access, itama, o ipa-delete ang data mo anytime — email lang sa goldfx.society@gmail.com, o i-delete mo mismo ang account mo sa Account settings. Kung sasali ka sa Discord community namin, ginagamit lang namin ang join application answers mo para i-verify na nag-register ka sa ACCM through our link. Kung mag-a-apply ka for deposit verification para sa members-only channels, ang deposit screenshot mo ay para lang sa verification, binubura ito ng bot, at isang decision log lang ang tinatago namin.
+**Taglish summary:** Kinokolekta lang namin ang pangalan, email, trading experience level mo, at basic usage data ng site para maibigay ang Academy at education emails. Hindi namin ibinebenta o shine-share ang data mo sa brokers unless pumayag ka. Pwede mong i-access, itama, o ipa-delete ang data mo anytime — email lang sa goldfx.society@gmail.com, o i-delete mo mismo ang account mo sa Account settings. Kung sasali ka sa Universe Unlimited Discord, a partner community for members who registered with ACCM through our link, gamitin ang invite sa site at i-complete ang verification sa server (#verify). Walang site join form. Kung mag-a-apply ka for deposit verification para sa members-only channels, ang deposit screenshot mo ay para lang sa verification, binubura ito ng bot, at isang decision log lang ang tinatago namin.
 
 Last updated: 22 Nov 2026 · Version: 1.7
 
-**What changed in v1.7 (22 Nov 2026):** Universe Unlimited Discord is named as a partner community the site may link to; GFX does not operate that server (section 1, "Who we are"). We have not added new retention rules. Walang nagbago sa ibang paggamit namin ng data mo.
+**What changed in v1.7 (22 Nov 2026):** Universe Unlimited Discord is named as a partner community the site may link to; GFX does not operate that server (section 1, "Who we are"). The Taglish summary and section 2 now point to the invite and to verification in the server (#verify); there is no site join form. We have not added new retention rules. Walang nagbago sa ibang paggamit namin ng data mo.
 
 **What changed in v1.6 (15 Nov 2026):** Trading System access requests are now checked at each import of ACCM member data. An import can happen any time, including the existing monthly refresh, not only once a month (section 2, "Access request", and section 7). The data we save and why we save it are unchanged. Walang nagbago sa ibang paggamit namin ng data mo.
 
@@ -36,19 +36,17 @@ GoldFX Society ("GFX", "we", "us") operates https://gfx-society.vercel.app and t
 | Usage and analytics | Pages visited, custom events (e.g. button clicks on the Gold Starter page), referral/UTM campaign tags, device and browser type, country | Automatically, via Vercel Web Analytics (cookieless; see "Website analytics" below) |
 | Learning activity events (logged-in users only) | Quiz started/passed/failed, diagnostic started, "continue learning" clicks, ACCM link clicks (page only) | Automatically, stored with your learning data in our database |
 
-### Discord community join application
-Kung mag-a-apply ka sa Discord community namin, hihingin ng join application ang: (1) sino ang nag-invite sa'yo, (2) kung registered ka na sa ACCM through our link (yes/no), (3) ang ACCM User ID mo o ang pangalan sa ACCM account mo, at (4) pag-agree sa community rules.
+### Joining the Discord community
+The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). There is no site join form.
 
-We use these answers **only to verify that you registered with ACCM through our link**, by comparing them with the client list in our ACCM introducing-broker (IB) portal, and then to approve or decline your join request. We don't use them for marketing, and we don't sell or share them with anyone else. Hindi namin hihingin ang password, OTP, ID documents, o balance mo.
-
-Who can see your answers: Discord and the admins of our Discord community. Retention: deleted from our records 30 days after your application is decided.
+Ihanda ang ACCM User ID mo. Sa server, pumunta sa #verify. Huwag ibigay ang password, OTP, o ID documents mo.
 
 Discord itself is run by Discord Inc., and **Discord's own Privacy Policy (https://discord.com/privacy) applies** to your Discord account and everything you post there.
 
 Questions or deletion requests: **goldfx.society@gmail.com**, subject "Privacy Request".
 
 ### Discord deposit verification
-Optional ito. Kung mag-a-apply ka for the **members-only role** sa Discord server namin, mag-u-upload ka ng ACCM deposit screenshot gamit ang official verification bot namin. The screenshot is used **only for deposit verification para sa members-only channels**. Community access lang ang mga channel na ito, not trading results, and we make no income or results claims.
+Optional ito. Kung mag-a-apply ka for the **members-only role** sa Universe Unlimited Discord, mag-u-upload ka ng ACCM deposit screenshot gamit ang official verification bot namin. The screenshot is used **only for deposit verification para sa members-only channels**. Community access lang ang mga channel na ito, not trading results, and we make no income or results claims.
 
 - **Who reviews:** admins lang na may configured admin role ang makakakita ng screenshot, sa isang private review channel.
 - **Screenshot:** we never store it ourselves. Dumadaan lang ito sa bot, na nagpo-post ng copy sa review channel namin. Usually, binubura ng bot ang copy sa review channel namin right after the decision, o after 7 days kung hindi na-review. Kung i-block ng Discord ang delete, the bot retries every hour and our admins are alerted para i-delete ito manually. Ang original upload mo ay nasa Discord, under Discord's own privacy policy. Pwede mong takpan ang account number mo bago mag-upload.
@@ -82,7 +80,7 @@ Optional ito. Members-only ang GFX Trading System, para sa mga ACCM client na na
 ### Website analytics
 We use **Vercel Web Analytics** (provided by Vercel Inc., our hosting provider, acting as our processor). It is cookieless: it does not set cookies or use device fingerprinting to track you, and it does not track you across other websites. It gives us **aggregate** reports of page views and of custom events (for example, button clicks on the Gold Starter page). We do not send your name, email, account ID or other personal data in these events. When you arrive through a link with UTM campaign parameters (e.g. utm_source, utm_campaign), we read those parameters, and keep them in your browser's session storage for that visit, so we can measure which links bring visitors. Vercel may process this data outside the Philippines (see Sections 5 and 6). Purpose: to understand, in aggregate, which pages and links work so we can improve the site. Legal basis: our legitimate interests (Sec. 12(f), RA 10173).
 
-We do **not** ask for your phone number, ID, bank details, broker account numbers (other than the ACCM User ID in the Discord join application above; you can cover account numbers in a deposit verification screenshot) or account size. Please do not send us sensitive personal information (e.g. government IDs, financial account details, health information). We do not knowingly collect data from anyone under 18.
+We do **not** ask for your phone number, ID, bank details, broker account numbers (other than the ACCM User ID you may give in the server at #verify; you can cover account numbers in a deposit verification screenshot) or account size. Please do not send us sensitive personal information (e.g. government IDs, financial account details, health information). We do not knowingly collect data from anyone under 18.
 
 ## 3. Why we use it (purposes)
 1. To create and manage your account and give you access to the Academy, diagnostic and dashboard.
@@ -109,7 +107,7 @@ We share personal data only with service providers that help us run GFX, under a
 | Vercel Inc. | Website hosting and cookieless analytics (Vercel Web Analytics) | United States and other regions |
 | Google LLC (Gmail) | Sending the one-time confirmation link to a different ACCM email you give in an access request (from our Gmail account), only if you give one | United States and other regions |
 | Email service provider (when we start sending education emails) | Sending double opt-in and education emails | May be outside the Philippines; we will name it here before use |
-| Discord Inc. | Discord community and join application, only if you apply to join; deposit verification upload and messages, only if you apply for deposit verification | United States and other regions |
+| Discord Inc. | Universe Unlimited Discord, a partner community the site may link to, only if you join; deposit verification upload and messages, only if you apply for deposit verification | United States and other regions |
 | Cloudflare, Inc. | Runs the Discord deposit verification bot (the screenshot passes through memory only and is never saved), only if you apply for deposit verification | Global network |
 
 **We do not share your personal data with any broker** (including ACCM, our partner broker) unless you give separate, explicit consent for a specific referral. Signing up through a broker link on our site happens on the broker's own website under the broker's privacy policy. If you open an ACCM account through our link, ACCM may share your account and trading activity with GFX so we can track commissions.

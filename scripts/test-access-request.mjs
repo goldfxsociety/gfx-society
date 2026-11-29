@@ -273,6 +273,8 @@ await t("privacy: request-data line (TL + EN), no deletion promise for requests,
   assert.match(p, /Version: 1\.4/);
   // v1.4 is kept as history and is what /privacy serves again on rollback (flag false): no ACCM-email promise in it.
   assert.ok(!/ACCM email|Different ACCM email|confirmation link we send/i.test(p), "no ACCM-email confirm copy while mailer is off");
+  assert.ok(p.includes("The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). There is no site join form."));
+  assert.ok(!/Discord community namin|admins of our Discord community|Discord server namin|### Discord community join application/.test(p), "rollback summary/§2 is partner community, not a site join form");
 });
 await t("privacy page: live flag serves v1.6; v1.5 kept as history; v1.4 stays only as the rollback fallback", async () => {
   assert.match(read("src/app/privacy/page.tsx"), /const PRIVACY_FILE = ACCM_CONFIRM_MAIL_LIVE \? "privacy-notice-v1\.6\.md" : "privacy-notice\.md";/);
@@ -286,6 +288,8 @@ await t("privacy v1.6: spec §3 request line verbatim (TL), EN equivalent, no 'm
   assert.ok(p.includes("so we can check them against ACCM member data at each import (this can happen any time, including the existing monthly refresh). We don't delete this data automatically."));
   assert.match(p, /\*\*What changed in v1\.7 \(22 Nov 2026\):\*\*/);
   assert.match(p, /\*\*What changed in v1\.6 \(15 Nov 2026\):\*\*/);
+  assert.ok(p.includes("The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). There is no site join form."));
+  assert.ok(!/Discord community namin|admins of our Discord community|Discord server namin|### Discord community join application/.test(p), "live summary/§2 is partner community, not a site join form");
   assert.ok(p.indexOf("What changed in v1.7") < p.indexOf("What changed in v1.6") < p.indexOf("What changed in v1.5"), "newest change note first");
   assert.ok(!/monthly update/.test(p), "no 'monthly update' cadence left");
   const req = p.split("\n").find((l) => l.startsWith("- **Access request (optional):**"));

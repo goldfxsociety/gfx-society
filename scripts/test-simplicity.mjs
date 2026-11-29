@@ -663,6 +663,12 @@ await t("UU partner cutover: ACCM + FAQ copy, invite fallback, no old invite in 
   assert.equal(faq.a, "Oo, secondary lang. Join the Trading System muna. Universe Unlimited Discord ang partner community para sa live tools. Wala kaming Messenger.");
   assert.equal(faqEn.q, "Is the Universe Unlimited Discord still available?");
   assert.equal(faqEn.a, "Yes, as a secondary option. Join the Trading System first. Universe Unlimited Discord is the partner community for live tools. We don't use Messenger.");
+  assert.match(read("src/content/legal/ib-disclosure.md"), /^Last updated: 22 Nov 2026$/m);
+  for (const f of ["src/content/legal/privacy-notice-v1.6.md", "src/content/legal/privacy-notice.md"]) {
+    const p = read(f);
+    assert.ok(p.includes("The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). There is no site join form."), f);
+    assert.ok(!/Discord community namin|admins of our Discord community|Discord server namin|### Discord community join application/.test(p), f);
+  }
   const { DISCORD_INVITE_URL } = await import("../src/config/journey.ts");
   assert.equal(DISCORD_INVITE_URL, "https://discord.gg/5HnHAhWjU");
   for (const f of [
