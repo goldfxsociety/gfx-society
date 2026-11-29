@@ -24,7 +24,7 @@ const BTN = CONTINUE_ACTION_CLASS;
 
 /** §1.4: owned/in-progress Continue (latest activity) > Gold Reset Start > Verify. */
 function pickGold(views: CourseView[], member: boolean): string | null {
-  // Not signed in / unconfirmed, or an Explorer without consent: the Gold Reset card's join link is the gold.
+  // Not signed in / unconfirmed: the Gold Reset card's sign-in / join link is the gold.
   if (!member || views.some((v) => isExplorerCourse(v.catalog.slug) && v.state === "verify")) return "verify";
   const active = views
     .filter((v) => ["owned", "free_progress"].includes(v.state))
@@ -42,8 +42,8 @@ function CardAction({ v, gold, explorer }: { v: CourseView; gold: boolean; explo
   const learnLabel = continueLabel(action, v.done, { start: "Start →", resume: "Continue →" }) ?? (v.done === 0 ? "Start →" : "Continue →");
   switch (v.state) {
     case "verify":
-      // Sprint 3 (explorer-linked-tiers-spec §2.4): Gold Reset is free after join-v2 consent (join door, then back
-      // here); paid courses are Linked-only: outline "Link", never Buy.
+      // Gold Reset is free for a confirmed Explorer (Start/Continue). Logged out / unconfirmed still go through
+      // the join door to sign in. Paid courses are Linked-only: outline "Link", never Buy.
       // Amendment v1.2 (1): the Link copy is for signed-in Explorers only. Logged out / unconfirmed keep main's
       // "Members-only" copy and sign-in path (no ACCM mention, so no IB line on this page).
       return isExplorerCourse(slug) ? (

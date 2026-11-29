@@ -4,7 +4,7 @@
  * the same rules; this only decides redirects and which screen to show.
  *
  *  - guest:    logged out, or signed in with an unconfirmed email. Not a tier: login / confirm-email screens.
- *  - explorer: signed in, confirmed email, my_membership() = 'none'. Free Academy + Gold Reset (after join-v2 consent).
+ *  - explorer: signed in, confirmed email, my_membership() = 'none'. Free Academy + Gold Reset (no ACCM link required).
  *  - linked:   my_membership() = 'active' | 'grace'. Explorer + the existing paid-course path.
  * Funding is never part of the gate (§6.4). Matching is email-only (§6.3).
  */
@@ -12,7 +12,7 @@ import type { Membership } from "@/lib/members/membership";
 
 export type Tier = "guest" | "explorer" | "linked";
 
-/** Courses an Explorer may open after join-v2 consent (§6.2). Paid courses stay Linked-only. */
+/** Courses an Explorer may open after a confirmed sign-in. Paid courses stay Linked-only. */
 export const EXPLORER_COURSES = ["gold-reset"] as const;
 export const GOLD_RESET_PATH = "/courses/gold-reset";
 
@@ -38,17 +38,17 @@ export type CourseRoute = "allow" | "login" | "join";
 
 /**
  * HTTP gate for /courses/<slug>/<sub> (lesson, capstone, pay, placement), before S8 (bought-course) checks.
- * Linked: allow (the DB still requires a purchase for paid lessons). Consented Explorer: Gold Reset lessons + capstone
- * only. Everyone else signed in: the join door (consent first for Gold Reset; "Link" for paid courses).
+ * Linked: allow (the DB still requires a purchase for paid lessons). Confirmed Explorer: Gold Reset lessons + capstone
+ * only, with no join-v2 / ACCM link required. Everyone else signed in: the join door ("Link" for paid courses).
  */
 export function courseRouteAccess(
-  s: { loggedIn: boolean; membership: Membership; consented: boolean },
+  s: { loggedIn: boolean; membership: Membership; confirmed: boolean },
   slug: string,
   sub: string,
 ): CourseRoute {
   if (!s.loggedIn) return "login";
   if (s.membership === "active" || s.membership === "grace") return "allow";
-  if (isExplorerCourse(slug) && sub !== "pay" && sub !== "placement" && s.consented) return "allow";
+  if (isExplorerCourse(slug) && sub !== "pay" && sub !== "placement" && s.confirmed) return "allow";
   return "join";
 }
 
@@ -61,20 +61,18 @@ export function trainingRouteAccess(s: { loggedIn: boolean; confirmed: boolean; 
 export type HomeGold =
   | { kind: "lesson" }        // "Ituloy →" to the current lesson (Gold Reset or an owned course)
   | { kind: "finished" }      // course end action (capstone / review) of a course that is not Gold Reset
-  | { kind: "consent" }       // Explorer without join-v2: "Ituloy →" to /system/join?next=Gold Reset
   | { kind: "link" }          // Explorer who finished Gold Reset with nothing else unlocked: gold "I-link ..."
   | { kind: "none" };
 
 /**
  * The one gold CTA on the /training home (§2.1). `action` is the resolved continue action of the current course.
  * Explorer outline "Link" shows whenever the gold is not itself the Link button and there is no active request.
+ * Gold Reset itself is never gated on join-v2 consent.
  */
 export function homeGold(s: {
   tier: Tier;
-  consented: boolean;
   action: "lesson" | "capstone" | "review" | "empty";
 }): { gold: HomeGold; outlineLink: boolean } {
-  if (s.tier === "explorer" && !s.consented) return { gold: { kind: "consent" }, outlineLink: true };
   if (s.action === "lesson") return { gold: { kind: "lesson" }, outlineLink: s.tier === "explorer" };
   if (s.tier === "explorer" && (s.action === "review" || s.action === "empty")) return { gold: { kind: "link" }, outlineLink: false };
   if (s.action === "capstone" || s.action === "review") return { gold: { kind: "finished" }, outlineLink: s.tier === "explorer" };

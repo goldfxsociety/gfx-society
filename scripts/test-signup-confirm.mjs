@@ -70,10 +70,30 @@ await t("callback: missing code -> /login?error=missing_code (no exchange)", asy
 });
 await t("callback: failed exchange -> /login?error=link_invalid", async () =>
   assert.equal(await callbackRedirect(`${SITE}/auth/callback?code=bad&next=%2Fsystem%2Fjoin`, fail), `${SITE}/login?error=link_invalid`));
-await t("callback route delegates to callbackRedirect + exchangeCodeForSession", async () => {
+await t("callback: token_hash + type verified -> same-origin safe next (no PKCE code)", async () => {
+  const seen = [];
+  const verify = async (h, typ) => { seen.push([h, typ]); return true; };
+  assert.equal(await callbackRedirect(`${SITE}/auth/callback?token_hash=th1&type=email&next=%2F%3Fwelcome%3Dnew`, fail, verify), `${SITE}/?welcome=new`);
+  assert.deepEqual(seen, [["th1", "email"]]);
+});
+await t("callback: token_hash takes precedence over code (no PKCE exchange)", async () => {
+  let exchanged = false, verified = false;
+  const to = await callbackRedirect(`${SITE}/auth/callback?code=abc&token_hash=th2&type=signup&next=%2Ftraining`, async () => { exchanged = true; return true; }, async () => { verified = true; return true; });
+  assert.equal(to, `${SITE}/training`);
+  assert.equal(exchanged, false);
+  assert.equal(verified, true);
+});
+await t("callback: bad or missing type / failed verify -> /login?error=link_invalid", async () => {
+  assert.equal(await callbackRedirect(`${SITE}/auth/callback?token_hash=th&type=not-a-type`, ok, async () => true), `${SITE}/login?error=link_invalid`);
+  assert.equal(await callbackRedirect(`${SITE}/auth/callback?token_hash=th`, ok, async () => true), `${SITE}/login?error=link_invalid`);
+  assert.equal(await callbackRedirect(`${SITE}/auth/callback?token_hash=th&type=email`, ok), `${SITE}/login?error=link_invalid`);
+  assert.equal(await callbackRedirect(`${SITE}/auth/callback?token_hash=th&type=email`, ok, async () => false), `${SITE}/login?error=link_invalid`);
+});
+await t("callback route delegates to callbackRedirect + exchangeCodeForSession + verifyOtp", async () => {
   const r = fs.readFileSync("src/app/auth/callback/route.ts", "utf8");
-  assert.match(r, /callbackRedirect\(request\.url/);
+  assert.match(r, /callbackRedirect\(/);
   assert.match(r, /exchangeCodeForSession\(code\)/);
+  assert.match(r, /verifyOtp\(\{ type, token_hash: tokenHash \}\)/);
 });
 
 console.log(`ALL PASS signup confirm (${n})`);

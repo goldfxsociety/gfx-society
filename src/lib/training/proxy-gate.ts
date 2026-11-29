@@ -7,7 +7,7 @@ import { courseRouteAccess, isExplorerCourse, trainingRouteAccess } from "@/lib/
 /**
  * HTTP-level gate for slice 2 (QA #55 P3): real 307s for members-only paths and a real 404 for
  * /admin/payments, decided before any streaming (app/loading.tsx makes page-level redirects a 200).
- * Sprint 3: /training and Gold Reset lessons/capstone are also open to Explorers (rules: src/lib/members/tier.ts).
+ * Sprint 3+: /training and Gold Reset lessons/capstone are also open to confirmed Explorers (rules: src/lib/members/tier.ts).
  * Pages and the DB (RLS, my_membership, is_admin) still enforce the same rules.
  */
 const MEMBERS_ONLY = [/^\/training\/?$/, /^\/courses\/[^/]+\/[^/]+\/?$/];
@@ -51,11 +51,13 @@ export async function trainingGate(request: NextRequest, response: NextResponse)
     const m = path.match(/^\/courses\/([^/]+)\/([^/]+)\/?$/);
     const slug = m ? decodeURIComponent(m[1]) : "";
     const sub = m ? decodeURIComponent(m[2]) : "";
-    // Gold Reset lessons + capstone: free for a consented Explorer (§6.2). Consent comes from my_join_state (own row).
+    // Gold Reset lessons + capstone: free for a confirmed Explorer (no ACCM link / join-v2 consent required).
     if (isExplorerCourse(slug) && sub !== "pay" && sub !== "placement") {
-      const { data: js, error: jsErr } = await supabase.rpc("my_join_state");
-      const consented = !jsErr && (js as { consent?: unknown } | null)?.consent === true;
-      if (courseRouteAccess({ loggedIn, membership, consented }, slug, sub) === "allow") return null;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const confirmed = Boolean(user?.email && user.email_confirmed_at);
+      if (courseRouteAccess({ loggedIn, membership, confirmed }, slug, sub) === "allow") return null;
     }
     // S8 = A: a removed member keeps lessons + capstone of a bought course (not /pay or /placement).
     if (m && sub !== "pay" && sub !== "placement") {

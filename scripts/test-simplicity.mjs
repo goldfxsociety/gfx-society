@@ -85,10 +85,11 @@ await t("/system/join + /en/system/join: one gold at a time (login CTA logged ou
 });
 await t("member home: one gold (Ituloy →), two exclusive branches", async () => {
   const tr = read("src/app/training/page.tsx");
-  // Sprint 3: one gold class, used by exclusive branches of one ternary on homeGold().gold.kind (lesson / finished /
-  // consent / link). The outline Link is never gold.
+  // One gold class, used by exclusive branches of one ternary on homeGold().gold.kind (lesson / finished / link).
+  // The outline Link is never gold. Gold Reset is not gated on join-v2 consent.
   assert.equal(golds(tr), 1, "one gold class");
-  assert.match(tr, /gold\.kind === "lesson"[\s\S]*?\) : gold\.kind === "finished"[\s\S]*?\) : gold\.kind === "consent" \?[\s\S]*?\) : gold\.kind === "link" \?[\s\S]*?\) : null/);
+  assert.match(tr, /gold\.kind === "lesson"[\s\S]*?\) : gold\.kind === "finished"[\s\S]*?\) : gold\.kind === "link" \?[\s\S]*?\) : null/);
+  assert.doesNotMatch(tr, /gold\.kind === "consent"/);
   assert.match(tr, /variant: "outline"[\s\S]*?\{H\.linkCta\}/, "Link button is outline");
   assert.equal(ME.heroCta, "Ituloy →");
 });

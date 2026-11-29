@@ -90,15 +90,17 @@ await t("training: password session + grace -> allowed", async () => assert.equa
 // Sprint 3 (explorer-linked-tiers-spec §2.1): /training is the Explorer home too; unconfirmed email -> join door copy.
 await t("training: confirmed non-member (Explorer) -> allowed", async () => assert.equal(await gate("/training", { sub: U }), "pass"));
 await t("training: unconfirmed non-member -> /system/join (next=/training is the default, so omitted)", async () => assert.equal(await gate("/training", { sub: U, unconfirmed: true }), "307 /system/join"));
-await t("Explorer + join-v2 consent: Gold Reset lesson + capstone allowed; /pay + /placement not", async () => {
-  assert.equal(await gate("/courses/gold-reset/l1", { sub: U, consent: true }), "pass");
-  assert.equal(await gate("/courses/gold-reset/capstone", { sub: U, consent: true }), "pass");
-  assert.equal(await gate("/courses/gold-reset/pay", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fpay");
-  assert.equal(await gate("/courses/gold-reset/placement", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fplacement");
+await t("Confirmed Explorer: Gold Reset lesson + capstone allowed without consent; /pay + /placement not", async () => {
+  for (const o of [{ sub: U }, { sub: U, consent: true }]) {
+    assert.equal(await gate("/courses/gold-reset/l1", o), "pass", JSON.stringify(o));
+    assert.equal(await gate("/courses/gold-reset/capstone", o), "pass", JSON.stringify(o));
+    assert.equal(await gate("/courses/gold-reset/pay", o), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fpay", JSON.stringify(o));
+    assert.equal(await gate("/courses/gold-reset/placement", o), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fplacement", JSON.stringify(o));
+  }
 });
-await t("Explorer without consent: Gold Reset lesson -> consent first, deep link kept", async () =>
-  assert.equal(await gate("/courses/gold-reset/l1", { sub: U }), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fl1"));
-await t("Explorer + consent: Strategy Basics / Advanced Setups lessons stay Linked-only", async () => {
+await t("Unconfirmed signed-in user: Gold Reset lesson -> join door, deep link kept", async () =>
+  assert.equal(await gate("/courses/gold-reset/l1", { sub: U, unconfirmed: true }), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fl1"));
+await t("Explorer: Strategy Basics / Advanced Setups lessons stay Linked-only", async () => {
   assert.equal(await gate("/courses/gold-strategy-basics/l1", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-strategy-basics%2Fl1");
   assert.equal(await gate("/courses/gold-advanced-setups/l1", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-advanced-setups%2Fl1");
 });
@@ -131,7 +133,9 @@ await t("members proxy: password session member passes; logged out / non-member 
 await t("no OTP AMR gate left in app code", async () => {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]);
   // captcha.ts only lists signInWithOtp in a doc comment (generic helper); it makes no auth call.
-  const hits = walk("src").filter((f) => /\.tsx?$/.test(f) && (/sessionIsOtp|otp-amr|otp-flow|\bamr\b|verifyOtp/.test(read(f)) || (f !== "src/lib/auth/captcha.ts" && /signInWithOtp/.test(read(f)))));
+  // /auth/callback + safe-next use verifyOtp only for email-confirm token_hash (not passwordless login).
+  const allow = new Set(["src/lib/auth/captcha.ts", "src/app/auth/callback/route.ts", "src/lib/auth/safe-next.ts"]);
+  const hits = walk("src").filter((f) => /\.tsx?$/.test(f) && !allow.has(f) && (/sessionIsOtp|otp-amr|otp-flow|\bamr\b|verifyOtp/.test(read(f)) || /signInWithOtp/.test(read(f))));
   assert.deepEqual(hits, []);
   assert.ok(!fs.existsSync("src/lib/members/otp-amr.ts") && !fs.existsSync("src/lib/members/otp-flow.ts"));
 });

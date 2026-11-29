@@ -16,8 +16,7 @@ import { Curriculum } from "@/components/members-home/curriculum";
 import { MembersNav } from "@/components/members-home/members-nav";
 import { ExplorerSeen, FlipBanner } from "@/components/members/flip-banner";
 import { GraceBanner } from "@/components/training/grace-banner";
-import { joinPath } from "@/lib/members/routes";
-import { GOLD_RESET_PATH, homeGold } from "@/lib/members/tier";
+import { homeGold } from "@/lib/members/tier";
 import { getTier } from "@/lib/members/tier-server";
 
 export const metadata: Metadata = { title: "Training | GFX Trading System", robots: { index: false, follow: false } };
@@ -64,8 +63,8 @@ export default async function TrainingPage() {
         }
       : null;
   const modules = current ? groupByModule(current.lessons) : [];
-  // One gold CTA (§2.1): lesson / course end / consent-first Gold Reset / Link once Gold Reset is done.
-  const { gold, outlineLink } = homeGold({ tier: t.tier, consented: t.consented, action: action.kind });
+  // One gold CTA (§2.1): lesson / course end / Link once Gold Reset is done. Gold Reset is not gated on consent.
+  const { gold, outlineLink } = homeGold({ tier: t.tier, action: action.kind });
   const showOutlineLink = outlineLink && !t.pending; // pending: no second request path on this screen
   const goldClass = cn(buttonVariants({ variant: "default" }), CONTINUE_ACTION_CLASS);
 
@@ -130,11 +129,6 @@ export default async function TrainingPage() {
               ) : gold.kind === "finished" && finished ? (
                 <Link href={finished.href} className={goldClass}>
                   {finished.label}
-                </Link>
-              ) : gold.kind === "consent" ? (
-                // Explorer without join-v2: consent first on the join door, then straight back into Gold Reset.
-                <Link href={joinPath(GOLD_RESET_PATH)} className={goldClass} data-testid="home-gold-consent">
-                  {ME.heroCta}
                 </Link>
               ) : gold.kind === "link" ? (
                 <Link href="/system/join" className={goldClass} data-testid="home-gold-link">

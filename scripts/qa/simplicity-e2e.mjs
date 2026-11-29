@@ -26,10 +26,10 @@ const cnt = (t, re) => (t.replace(/\s+/g, " ").match(re) || []).length;
 
 // ---- fake Supabase (fake ids / example.test only) ----
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-// Sprint 3 tiers: "fresh" = consented Explorer (join-v2 on file); "explorer" = signed in, confirmed, no consent yet.
-// Post-migration DB answers: Gold Reset is 'free' for members and consented Explorers only.
+// "fresh" = consented Explorer (join-v2 on file); "explorer" = signed in, confirmed, no consent yet.
+// Gold Reset is 'free' for any confirmed signed-in user (Explorer or Linked). Consent is only for linking.
 const SCN = { member: { member: true }, fresh: { member: false, consent: true }, explorer: { member: false, consent: false } };
-const goldReset = (s) => Boolean(s && (s.member || s.consent));
+const goldReset = (s) => Boolean(s);
 const LESSONS = [
   { id: "l1", slug: "lesson-1", title: "Example lesson 1", sort: 1, training_modules: { sort: 1, title: "Example module", slug: "m1", learning_goal: null } },
   { id: "l2", slug: "lesson-2", title: "Example lesson 2", sort: 2, training_modules: { sort: 1, title: "Example module", slug: "m1", learning_goal: null } },
@@ -408,7 +408,7 @@ try {
     };
     let x = await home("explorer");
     check(x.url === "/training" && x.badge === "Explorer", `${width} /training (explorer): Explorer home, badge "Explorer"`, JSON.stringify({ url: x.url, badge: x.badge }));
-    check(x.gold.length === 1 && x.gold[0][1] === "/system/join?next=%2Fcourses%2Fgold-reset", `${width} /training (explorer, no consent): one gold -> consent, then Gold Reset`, JSON.stringify(x.gold));
+    check(x.gold.length === 1 && x.gold[0][1] === "/courses/gold-reset/lesson-2", `${width} /training (explorer, no consent): one gold -> next Gold Reset lesson`, JSON.stringify(x.gold));
     check(x.outline?.[0] === "I-link ang ACCM account mo →" && x.outline[1] === "/system/join", `${width} /training (explorer): outline "I-link ang ACCM account mo →"`, JSON.stringify(x.outline));
     check(x.text.includes("Libre ang Academy at Gold Reset.") && x.linked === null, `${width} /training (explorer): Explorer lead, no Linked status`);
     x = await home("fresh");
@@ -458,12 +458,13 @@ try {
     }
   }
   {
-    // Route gate (proxy): consented Explorer opens Gold Reset; paid courses stay Linked-only; no consent -> consent first.
+    // Route gate (proxy): confirmed Explorer opens Gold Reset (consent not required); paid courses stay Linked-only.
     const go = async (path, scn) => { const p = await open(path, 360, scn); const u = new URL(p.url()); await p.close(); return u.pathname + u.search; };
     check(!(await go("/courses/gold-reset/lesson-1", "fresh")).startsWith("/system/join"), "consented Explorer: Gold Reset lesson not sent to the join door");
+    check(!(await go("/courses/gold-reset/lesson-1", "explorer")).startsWith("/system/join"), "Explorer without consent: Gold Reset lesson not sent to the join door");
     check((await go("/courses/gold-strategy-basics/lesson-1", "fresh")) === "/system/join?next=%2Fcourses%2Fgold-strategy-basics%2Flesson-1", "consented Explorer: Strategy Basics lesson -> join (Linked-only)");
     check((await go("/courses/gold-advanced-setups/lesson-1", "fresh")) === "/system/join?next=%2Fcourses%2Fgold-advanced-setups%2Flesson-1", "consented Explorer: Advanced Setups lesson -> join (Linked-only)");
-    check((await go("/courses/gold-reset/lesson-1", "explorer")) === "/system/join?next=%2Fcourses%2Fgold-reset%2Flesson-1", "Explorer without consent: Gold Reset lesson -> consent first");
+    check((await go("/courses/gold-strategy-basics/lesson-1", "explorer")) === "/system/join?next=%2Fcourses%2Fgold-strategy-basics%2Flesson-1", "Explorer without consent: Strategy Basics lesson -> join (Linked-only)");
     // Join door with next=Gold Reset: the consent submit reads "Ituloy ang Gold Reset" (one gold).
     const p = await open("/system/join?next=%2Fcourses%2Fgold-reset", 360, "explorer");
     const r = await measure(p);
