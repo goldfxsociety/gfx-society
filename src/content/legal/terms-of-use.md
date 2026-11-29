@@ -2,9 +2,9 @@
 
 **Taglish summary:** Ang GFX Society ay para sa trading education lang — hindi ito financial advice, at hindi kami broker. Ikaw ang responsable sa sarili mong trades at pera. Kung magte-trade ka, start small (hal. cents account), max 1% risk, laging may stop loss. May IB rebates ang founder mula sa partner broker namin, ang ACCM (basahin ang IB Disclosure). Maging respectful sa community.
 
-Last updated: 30 Nov 2026 · Version: 1.5
+Last updated: 29 Nov 2026 · Version: 1.5
 
-**What changed in v1.5 (30 Nov 2026):** the Academy, Gold Reset and the Trading System are now for members registered with ACCM through our link (see IB Disclosure section 5). Sections 6 and 9 are updated to match.
+**What changed in v1.5 (29 Nov 2026):** the Academy, Gold Reset and the Trading System are now for members registered with ACCM through our link (see IB Disclosure section 5). Sections 6 and 9 are updated to match.
 
 **What changed in v1.4 (22 Nov 2026):** Universe Unlimited Discord is named as a partner community the site may link to, not a GFX-operated Service (section 1). The joining paragraph now points to the invite and to verification in the server (#verify); there is no site join form (section 6).
 

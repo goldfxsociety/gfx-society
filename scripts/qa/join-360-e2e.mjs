@@ -320,7 +320,7 @@ try {
     await p.close();
     p = await open("/privacy", null);
     const pv = await text(p);
-    check(FLAG_ON ? pv.includes("Version: 1.8") && pv.includes("What changed in v1.8 (30 Nov 2026)") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
+    check(FLAG_ON ? pv.includes("Version: 1.8") && pv.includes("What changed in v1.8 (29 Nov 2026)") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
       : pv.includes("Version: 1.4") && !pv.includes("Different ACCM email"),
       FLAG_ON ? "/privacy serves v1.8 (live, file privacy-notice-v1.6.md)" : "/privacy serves v1.4 (rollback)");
     await p.close();

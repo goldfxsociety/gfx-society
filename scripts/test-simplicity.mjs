@@ -659,7 +659,7 @@ await t("UU partner cutover: ACCM + FAQ copy, invite fallback, no old invite in 
   assert.equal(ACCM_COPY.discordPrep, "Ihanda ang ACCM User ID mo. Sa server, pumunta sa #verify. Huwag ibigay ang password, OTP, o ID documents mo.");
   assert.equal(ACCM_COPY_EN.discordPrep, "Have your ACCM User ID ready. In the server, go to #verify. Never share your password, OTP, or ID documents.");
   // ACCM-first gate: the /accm Discord card/expander became one muted link (spec §0); IB disclosure bumped for §5 (AC14).
-  assert.match(read("src/content/legal/ib-disclosure.md"), /^Last updated: 30 Nov 2026$/m);
+  assert.match(read("src/content/legal/ib-disclosure.md"), /^Last updated: 29 Nov 2026$/m);
   for (const f of ["src/content/legal/privacy-notice-v1.6.md", "src/content/legal/privacy-notice.md"]) {
     const p = read(f);
     assert.ok(p.includes("The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). There is no site join form."), f);

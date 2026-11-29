@@ -1,5 +1,5 @@
 # GFX Society Introducing Broker (IB) Disclosure
-Last updated: 30 Nov 2026
+Last updated: 29 Nov 2026
 
 **Taglish summary:** Ang founder ng GFX ay IB affiliate ng ACCM. Kapag nag-open ka ng account o nag-trade gamit ang link namin, pwedeng makatanggap ang GFX ng commission o rebate mula sa broker (tingnan ang "2. How we get paid"). Hindi ka obligado mag-trade. Para sa members na naka-register sa ACCM sa link namin ang Academy.
 

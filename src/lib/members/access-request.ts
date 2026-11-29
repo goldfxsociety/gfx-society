@@ -10,7 +10,7 @@
  * While true: the ACCM email field shows, the request action mails the link only through the server path
  * (src/lib/members/accm-confirm-send.ts, Gmail SMTP, token issued by the service-role RPC), the
  * /system/join/confirm page offers the POST confirm button, and /privacy shows the live notice from
- * privacy-notice-v1.6.md (now Version 1.8, 30 Nov 2026; v1.5 = privacy-notice-v1.5.md, kept as history).
+ * privacy-notice-v1.6.md (now Version 1.8, 29 Nov 2026; v1.5 = privacy-notice-v1.5.md, kept as history).
  * Missing GFX_SMTP_* env still fails closed with the neutral error, before any token is issued.
  * If false (rollback): the field is hidden, any value is ignored server-side, no SMTP env is read, no token is issued
  * and no mail is sent, the confirm page shows the neutral error, and /privacy falls back to privacy-notice.md
