@@ -121,7 +121,7 @@ export function ScenarioQuizBlock({
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Gumawa ng free account para ma-save ang result mo (see below).
+            Gumawa ng account para ma-save ang result mo (see below).
           </p>
         )}
 

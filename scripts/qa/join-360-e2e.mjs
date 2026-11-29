@@ -22,6 +22,8 @@ const SCN = {
   consented: { confirmed: true, consent: true, request: null },
   waiting: { confirmed: true, consent: true, request: { status: "pending", created_at: "2026-11-10T17:00:00Z", ib_name: "Team Ana" } },
   unconfirmed: { confirmed: false, consent: false, request: null },
+  // QA PR85 P2-1: a Linked member (my_membership = active), for the bottom nav check.
+  linked: { confirmed: true, consent: true, request: null, membership: "active" },
   // Different ACCM email still waiting for its confirmation click.
   awaiting: { confirmed: true, consent: true, request: { status: "awaiting_email_confirm", created_at: "2026-11-10T17:00:00Z", has_accm_email: true, accm_confirmed: false, ib_name: null } },
   // QA Q2: same request after the 7-day purge (raw email gone, hash kept, back to pending = Academy email only).
@@ -47,7 +49,7 @@ const mock = http.createServer((req, res) => {
     const m = req.url.match(/^\/rest\/v1\/rpc\/(\w+)/);
     if (m) {
       rpcLog.push(m[1]);
-      if (m[1] === "my_membership") return send(200, "none");
+      if (m[1] === "my_membership") return send(200, s?.membership ?? "none");
       if (m[1] === "my_join_state") return send(200, s ? { consent: s.consent, request: s.request } : null);
       if (m[1] === "record_member_consent") return send(200, "no_match");
       if (m[1] === "submit_access_request") return send(200, "pending");
@@ -90,7 +92,7 @@ async function layout(page, label, { gold = 1, risk = 1 } = {}) {
   });
   check(r.sw <= 360, `${label}: no horizontal scroll at 360px`, `scrollWidth=${r.sw}`);
   check(r.small.length === 0, `${label}: tap targets >= 44px`, JSON.stringify(r.small));
-  check(r.gold.length === gold, `${label}: ${gold} gold CTA`, JSON.stringify(r.gold));
+  if (gold !== null) check(r.gold.length === gold, `${label}: ${gold} gold CTA`, JSON.stringify(r.gold));
   if (risk !== null) check(r.risk === risk, `${label}: risk line ${risk}x in main`, String(r.risk));
   if (OUT) await page.screenshot({ path: `${OUT}/${label.replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true });
   return r;
@@ -123,13 +125,110 @@ try {
   check(href === "/login?next=%2Fsystem%2Fjoin%3Fnext%3D%252Fcourses%252Fgold-reset%252Fl1", "logged out: login keeps the deep link", href);
   await p.close();
 
-  for (const path of ["/accm", "/broker"]) {
+  p = await open("/broker");
+  {
+    const r = await layout(p, "/broker logged out", { risk: null });
+    check(r.gold[0]?.startsWith("Join the Trading System"), "/broker: the gold CTA is Join the Trading System", JSON.stringify(r.gold));
+    check((await p.$$eval('a[href="/system/join"]', (as) => as.length)) >= 1, "/broker: links to /system/join");
+  }
+  await p.close();
+
+  // ---- ACCM-first gate: /accm fork (AC3), register (AC4), transfer (AC5) ----
+  for (const [path, en] of [["/accm", false], ["/en/accm", true]]) {
     p = await open(path);
-    const r = await layout(p, `${path} logged out`, { risk: null });
-    check(r.gold[0]?.startsWith("Join the Trading System"), `${path}: the gold CTA is Join the Trading System`, JSON.stringify(r.gold));
-    check((await p.$$eval('a[href="/system/join"]', (as) => as.length)) >= 1, `${path}: links to /system/join`);
+    const r = await layout(p, `${path} fork`, { risk: null });
+    check(r.gold[0] === (en ? "No — register" : "Wala pa — mag-register"), `${path} fork: one gold = register`, JSON.stringify(r.gold));
+    check(Boolean(await p.$(`a[href="${path}?step=register"]`)), `${path} fork: gold -> ?step=register`);
+    check(Boolean(await p.$(`a[href="${en ? "/en" : ""}/system/join?next=%2Facademy"]`)), `${path} fork: "Meron na" -> /system/join?next=/academy`);
+    check(!(await p.$('main a[href="/academy"], main a[href^="/academy/"]')), `${path} fork: no /academy link`);
+    const h1 = await p.$eval("h1", (h) => h.textContent);
+    check(!/ACCM/.test(h1) && !/ACCM/.test(await p.title()), `${path}: no ACCM in H1 / title`, h1);
     await p.close();
   }
+  p = await open("/accm?step=register");
+  {
+    const r = await layout(p, "/accm register", { risk: 1, gold: null });
+    const tx = await text(p);
+    check(r.gold.length <= 1 && !(await p.$('main input[type="checkbox"]')), "register: at most one gold, no checkbox", JSON.stringify(r.gold));
+    check(tx.includes("bqqaoy") && tx.includes("Partner broker ng GFX ang ACCM.") && tx.includes("Walang minimum deposit para ma-verify sa GFX."), "register: code + IB + no-deposit lines visible");
+    // PR85 item 6: the register gold is the IB share link (config/partners.ts via accmHref("accm_page")), code chip above,
+    // IB + licensing lines right under it.
+    const a = await p.$eval('a[href*="shareUserSetId=3a59d46d63f04393b"]', (a) => ({ t: a.target, rel: a.rel, href: a.href, text: a.textContent.trim(), gold: getComputedStyle(a).backgroundColor,
+      next: a.closest("div, section")?.innerText ?? "" })).catch(() => null);
+    check(a && a.t === "_blank" && /sponsored/.test(a.rel) && /utm_medium=accm_page/.test(a.href) && a.href.startsWith("https://accm.global/account/register?shareUserSetId=3a59d46d63f04393b"),
+      "register: IB share link, new tab, rel sponsored, utm_medium=accm_page", JSON.stringify(a));
+    check(r.gold.length === 1 && r.gold[0].startsWith("Open cents account"), "register: the one gold is the share link", JSON.stringify(r.gold));
+    const order = tx.indexOf("bqqaoy") < tx.indexOf("Open cents account") && tx.indexOf("Open cents account") < tx.indexOf("Partner broker ng GFX ang ACCM.") && tx.indexOf("Partner broker ng GFX ang ACCM.") < tx.indexOf("Check the broker's licensing for your country");
+    check(order, "register: code, then gold, then IB line, then licensing line");
+  }
+  await p.close();
+  p = await open("/accm?step=transfer");
+  {
+    const r = await layout(p, "/accm transfer", { risk: null });
+    check(Boolean(await p.$("#j4-transfer-help")) && r.gold[0]?.length > 0, "transfer: template expanded on load, gold = mailto", JSON.stringify(r.gold));
+    const mt = await p.$eval('#j4-transfer-help a[href^="mailto:"]', (a) => a.getAttribute("href"));
+    check(mt === "mailto:csse@accmfx.com,roselle@accmfx.com?subject=For%20Transfer%20IB&body=Hi%2C%20please%20transfer%20my%20account%20to%20IB%20goldfx.society%40gmail.com%0A%0AThank%20you.", "transfer: mailto exact");
+  }
+  await p.close();
+
+  // ---- ACCM-first gate: locked routes serve the G card, URL kept, noindex (AC6) ----
+  const lockedHtml = {};
+  for (const [path, en] of [["/academy", false], ["/academy/level-1/what-is-the-financial-market", false], ["/academy/gold-starter", false], ["/en/academy/gold-starter", true], ["/courses/gold-reset/l1", false], ["/start", false], ["/training", false], ["/diagnostic", false], ["/learning", false], ["/dashboard", false]]) {
+    for (const scn of [null, "fresh", "waiting"]) {
+      const res = await fetch(BASE + path, { redirect: "manual", headers: scn ? { cookie: `${sessionCookie(scn).name}=${sessionCookie(scn).value}` } : {} });
+      const html = await res.text();
+      const ok = res.status === 200 && /noindex/.test(res.headers.get("x-robots-tag") ?? "") && html.includes(en ? "These lessons are for members" : "Para sa members ang lessons na ito");
+      check(ok, `locked ${path} (${scn ?? "guest"}): 200 + G card + X-Robots-Tag noindex`, `${res.status} ${res.headers.get("x-robots-tag")} ${res.headers.get("location") ?? ""}`);
+      if (scn) lockedHtml[`${path}|${scn}`] = html.replace(/<script[\s\S]*?<\/script>/g, "");
+    }
+  }
+  {
+    const [a, b] = [lockedHtml["/academy|fresh"], lockedHtml["/academy|waiting"]];
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    // Streaming order must not depend on timing either: 10 more fetch pairs must all match.
+    const get = async (scn) => (await (await fetch(BASE + "/academy", { headers: { cookie: `${sessionCookie(scn).name}=${sessionCookie(scn).value}` } })).text()).replace(/<script[\s\S]*?<\/script>/g, "");
+    let same = 0;
+    for (let k = 0; k < 10; k++) { const [x1, x2] = await Promise.all([get("fresh"), get("waiting")]); if (x1 === x2 && x1 === a) same++; }
+    check(same === 10, "locked: identical markup on 10 repeated Explorer/pending fetch pairs", `${same}/10`);
+    check(a === b, "locked: Explorer and pending-request users get identical markup", `first diff at ${i}: ${JSON.stringify(a.slice(Math.max(0, i - 150), i + 150))} vs ${JSON.stringify(b.slice(Math.max(0, i - 150), i + 150))}`);
+  }
+  // ---- QA PR85 P2-1 (AC1): the rendered global bottom nav on public pages. Guests, unconfirmed, Explorers (with and
+  // without join consent) and pending-request users get Home / Resources / Community only; Linked also get Academy + Progress.
+  {
+    const NON_LINKED = ["/", "/resources", "/community"];
+    const navOf = (pg) => pg.evaluate(() => [...document.querySelectorAll("[data-global-bottom-nav] a")].map((a) => a.getAttribute("href")));
+    for (const path of ["/", "/accm", "/en/accm", "/resources", "/community", "/broker", "/courses", "/privacy", "/system/join", "/academy"]) {
+      for (const scn of [null, "unconfirmed", "fresh", "consented", "waiting"]) {
+        const pg = await open(path, scn);
+        const hrefs = await navOf(pg);
+        check(JSON.stringify(hrefs) === JSON.stringify(NON_LINKED), `nav ${path} (${scn ?? "guest"}): Home/Resources/Community only, no /academy or /dashboard`, JSON.stringify(hrefs));
+        if (path === "/") {
+          const any = await pg.evaluate(() => [...document.querySelectorAll('a[href^="/academy"], a[href^="/dashboard"]')].map((a) => a.getAttribute("href")));
+          check(any.length === 0, `home (${scn ?? "guest"}): no /academy or /dashboard link anywhere on the page (AC1)`, JSON.stringify(any));
+          const raw = await (await fetch(BASE + "/", { headers: scn ? { cookie: `${sessionCookie(scn).name}=${sessionCookie(scn).value}` } : {} })).text();
+          check(!/href="\/(academy|dashboard)"/.test(raw), `home (${scn ?? "guest"}): server HTML has no /academy or /dashboard link`);
+        }
+        await pg.close();
+      }
+    }
+    for (const path of ["/", "/resources"]) {
+      const pg = await open(path, "linked");
+      const hrefs = await navOf(pg);
+      check(JSON.stringify(hrefs) === JSON.stringify(["/", "/academy", "/resources", "/community", "/dashboard"]), `nav ${path} (Linked): Academy + Progress shown`, JSON.stringify(hrefs));
+      await pg.close();
+    }
+  }
+  p = await open("/academy/gold-starter");
+  {
+    const r = await layout(p, "locked guest", { risk: 0 });
+    check(r.gold[0] === "May ACCM account ka na ba?", "locked: gold -> /accm", JSON.stringify(r.gold));
+    check(p.url().endsWith("/academy/gold-starter"), "locked: URL kept (rewrite, not redirect)", p.url());
+    check(Boolean(await p.$('a[href="/login?next=%2Facademy%2Fgold-starter"]')), "locked guest: Log in keeps the path");
+  }
+  await p.close();
+  p = await open("/academy/gold-starter", "fresh");
+  check(Boolean(await p.$('a[href="/system/join?next=%2Facademy%2Fgold-starter"]')), "locked signed-in non-Linked: verify link keeps the path");
+  await p.close();
 
   // ---- unconfirmed ----
   p = await open("/system/join", "unconfirmed");
@@ -144,25 +243,21 @@ try {
   check(!(await p.$eval('input[name="consent"]', (i) => i.checked)), "fresh: consent not pre-ticked");
   await p.click('input[name="consent"]');
   await clickText(p, "button", "I-link ang ACCM account mo");
-  await p.waitForFunction(() => document.body.innerText.includes("Hindi pa namin ma-verify"), { timeout: 15000 });
-  await layout(p, "join no_match");
-  tx = await text(p);
-  check(tx.includes("Hindi pa naka-verify? I-request dito.") && tx.includes("Naka-register ka na sa ACCM pero sa ibang IB?") && tx.includes("Wala ka pang ACCM account?"), "no_match: request link + optional help links");
-  check(!tx.includes("Request access"), "no_match: request form collapsed by default");
-  await clickText(p, "button", "Hindi pa naka-verify?");
+  await p.waitForFunction(() => document.body.innerText.includes("Iche-check pa namin."), { timeout: 15000 });
   await p.waitForSelector("#access-request-form");
-  const r1 = await layout(p, "join request form open");
-  check(r1.gold[0] === "I-submit ang request", "form open: the only gold CTA is I-submit ang request", JSON.stringify(r1.gold));
-  check((await p.$eval('button[aria-controls="access-request-form"]', (b) => b.getAttribute("aria-expanded"))) === "true", "form toggle aria-expanded=true");
+  const r1 = await layout(p, "join no_match");
+  tx = await text(p);
+  check(tx.includes("Iche-check pa namin. I-submit ang request para ma-review.") && tx.includes("Wala pang account? Mag-register →"), "no_match (AC9): neutral copy + register link, form visible");
+  check(!/Gold Reset|Academy kahit/.test(tx) && !(await p.$('main a[href^="/academy"], main a[href^="/courses/gold-reset"]')), "no_match: never points into lessons");
+  check(r1.gold[0] === "I-submit ang request" && r1.gold.length === 1, "no_match: the only gold CTA is I-submit ang request", JSON.stringify(r1.gold));
+  check(Boolean(await p.$("#j4-transfer-help")), "no_match: Transfer template expanded (AC5)");
   const fz = await p.$eval('#ar-ib', (i) => [getComputedStyle(i).fontSize, i.getBoundingClientRect().height, Math.round(i.getBoundingClientRect().width), Math.round(i.parentElement.getBoundingClientRect().width)]);
   check(fz[0] === "16px" && fz[1] >= 44 && fz[2] === fz[3], "IB input: 16px, >= 44px tall, full width of the form", JSON.stringify(fz));
   if (FLAG_ON) check(Boolean(await p.$('input[name="accm_email"]')), "flag on: ACCM email field shown");
   else check(!(await p.$('input[name="accm_email"]')), "ACCM email field hidden while the confirmation mailer is not live");
   tx = await text(p);
   check(tx.includes("learner@example.test") && !(await p.$('input[value="learner@example.test"]')), "Academy email shown as read-only text, not an input");
-  // J4
-  await clickText(p, "button", "Naka-register ka na sa ACCM");
-  await p.waitForSelector("#j4-transfer-help");
+  // J4 (already expanded on no_match)
   await layout(p, "join J4 template open");
   const dd = await p.$$eval("#j4-transfer-help dd", (d) => d.map((x) => x.innerText));
   check(JSON.stringify(dd) === JSON.stringify(["csse@accmfx.com, roselle@accmfx.com", "For Transfer IB", "Hi, please transfer my account to IB goldfx.society@gmail.com\n\nThank you."]), "J4: To/Subject/Body exact", JSON.stringify(dd));
@@ -195,7 +290,7 @@ try {
   p = await open("/system/join", "consented");
   check(await p.$eval('input[name="consent"]', (i) => i.checked && i.disabled), "returning: consent shown as already agreed (no re-tick)");
   await clickText(p, "button", "I-link ang ACCM account mo");
-  await p.waitForFunction(() => document.body.innerText.includes("Hindi pa namin ma-verify"), { timeout: 15000 });
+  await p.waitForFunction(() => document.body.innerText.includes("Iche-check pa namin."), { timeout: 15000 });
   check(true, "returning: Verify works without ticking again");
   await p.close();
 
@@ -225,9 +320,9 @@ try {
     await p.close();
     p = await open("/privacy", null);
     const pv = await text(p);
-    check(FLAG_ON ? pv.includes("Version: 1.6") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
+    check(FLAG_ON ? pv.includes("Version: 1.8") && pv.includes("What changed in v1.8 (29 Nov 2026)") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
       : pv.includes("Version: 1.4") && !pv.includes("Different ACCM email"),
-      FLAG_ON ? "/privacy serves v1.6 (live)" : "/privacy serves v1.4 (rollback)");
+      FLAG_ON ? "/privacy serves v1.8 (live, file privacy-notice-v1.6.md)" : "/privacy serves v1.4 (rollback)");
     await p.close();
   }
 

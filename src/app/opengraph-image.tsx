@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "GFX Society — free gold trading education for Filipino traders";
+export const alt = "GFX Society — gold trading education for Filipino traders";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -16,7 +16,7 @@ export default function OgImage() {
         <div style={{ fontSize: 40, color: "#d4af37", fontWeight: 700 }}>GFX Society</div>
         <div style={{ fontSize: 72, fontWeight: 700, marginTop: 20 }}>Learn gold trading, risk-first.</div>
         <div style={{ fontSize: 32, marginTop: 24, color: "#bbb" }}>
-          Free Academy · Start small · Max 1% risk · Education only
+          Start small · Max 1% risk · Education only
         </div>
       </div>
     ),

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { IB_DISCLOSURE_TEXT } from "@/config/partners";
 import { JOIN_COPY as C, SYSTEM_COPY } from "@/content/members-gate";
 import { ACCM_CONFIRM_MAIL_LIVE } from "@/lib/members/access-request";
@@ -9,7 +8,8 @@ import { ConfirmForm } from "./confirm-form";
 // Never index; never send a Referer (also route-level X-Robots-Tag: noindex, nofollow and Referrer-Policy:
 // no-referrer headers in next.config.ts).
 export const metadata: Metadata = {
-  title: "Confirm ACCM email | GFX Trading System",
+  // AC2: no ACCM in any <title> except the home H1 rule (QA PR85 P3-1).
+  title: "Confirm your email | GFX Trading System",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -40,9 +40,6 @@ export default async function ConfirmAccmEmailPage() {
           {C.error}
         </p>
       )}
-      <Link href="/academy" className="underline inline-flex min-h-11 items-center self-start py-2 text-sm">
-        {C.academyLink}
-      </Link>
       <p className="text-xs text-muted-foreground">{SYSTEM_COPY.risk}</p>
       <p className="text-xs text-muted-foreground">{IB_DISCLOSURE_TEXT}</p>
     </div>

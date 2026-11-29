@@ -2,7 +2,9 @@
 
 **Taglish summary:** Ang GFX Society ay para sa trading education lang — hindi ito financial advice, at hindi kami broker. Ikaw ang responsable sa sarili mong trades at pera. Kung magte-trade ka, start small (hal. cents account), max 1% risk, laging may stop loss. May IB rebates ang founder mula sa partner broker namin, ang ACCM (basahin ang IB Disclosure). Maging respectful sa community.
 
-Last updated: 22 Nov 2026 · Version: 1.4
+Last updated: 29 Nov 2026 · Version: 1.5
+
+**What changed in v1.5 (29 Nov 2026):** the Academy, Gold Reset and the Trading System are now for members registered with ACCM through our link (see IB Disclosure section 5). Sections 6 and 9 are updated to match.
 
 **What changed in v1.4 (22 Nov 2026):** Universe Unlimited Discord is named as a partner community the site may link to, not a GFX-operated Service (section 1). The joining paragraph now points to the invite and to verification in the server (#verify); there is no site join form (section 6).
 
@@ -30,7 +32,7 @@ You must be at least 18 years old and able to enter a binding agreement under Ph
 We may suspend or close accounts that breach these Terms. You may delete your account anytime (see Privacy Notice §10).
 
 ## 6. Community rules
-**Joining the Discord community.** The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). Moderators may remove a member who breaks these rules. GFX may earn a commission from ACCM if you sign up through our link. You never need an ACCM account to use the free Academy.
+**Joining the Discord community.** The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. To join, use the invite on this site and complete verification in the server (#verify). Moderators may remove a member who breaks these rules. GFX may earn a commission from ACCM if you sign up through our link. The Academy is for members registered with ACCM through our link.
 
 In the Academy, the Universe Unlimited Discord and any GFX channel you must not:
 - promise or advertise profits, "guaranteed" returns, account management, fund pooling, or investment schemes;
@@ -46,7 +48,7 @@ Some links lead to third-party brokers. **Partner broker ng GFX ang ACCM.** The 
 GFX content, branding, lesson tools and materials belong to GFX or its licensors. You may use them for personal, non-commercial learning. Do not copy, resell or republish them without written permission. You keep ownership of content you post, and grant GFX a non-exclusive, royalty-free licence to display it within the Services.
 
 ## 9. Availability and changes
-Services are provided "as is" and "as available". Free content may change or be discontinued. We may update these Terms and will post the new date; material changes will be notified by email.
+Services are provided "as is" and "as available". Content may change or be discontinued. We may update these Terms and will post the new date; material changes will be notified by email.
 
 ## 10. Limitation of liability
 To the maximum extent allowed by Philippine law, GFX and its founder are not liable for trading losses, lost profits, or indirect damages arising from use of the Services or reliance on content. Nothing here limits liability that cannot be limited by law (e.g. fraud or gross negligence).

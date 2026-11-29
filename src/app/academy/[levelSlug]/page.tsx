@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { requireLinked } from "@/lib/members/membership";
 
 export default async function LevelPage({
   params,
@@ -18,6 +19,7 @@ export default async function LevelPage({
   params: Promise<{ levelSlug: string }>;
 }) {
   const { levelSlug } = await params;
+  await requireLinked(`/academy/${levelSlug}`); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
 
   const { data: level } = await supabase

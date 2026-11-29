@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/diagnostic/", "/learning", "/account", "/auth/", "/go/"],
+        // ACCM-first gate (spec §1 SEO): locked prefixes are disallowed; /locked itself is noindex.
+        disallow: ["/academy", "/en/academy", "/start", "/courses", "/training", "/dashboard", "/diagnostic", "/learning", "/account", "/auth/", "/go/"],
       },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

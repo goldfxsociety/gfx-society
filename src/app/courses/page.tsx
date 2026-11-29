@@ -13,8 +13,7 @@ import { Chip } from "@/components/training/chip";
 import { GraceBanner } from "@/components/training/grace-banner";
 import { MembersFooter } from "@/components/training/members-footer";
 import { Expander } from "@/components/layout/expander";
-import { joinPath } from "@/lib/members/routes";
-import { GOLD_RESET_PATH, isExplorerCourse } from "@/lib/members/tier";
+import { LOCKED_COPY } from "@/content/locked";
 import { getTier } from "@/lib/members/tier-server";
 
 export const metadata: Metadata = { title: "Courses | GFX Trading System" };
@@ -24,8 +23,8 @@ const BTN = CONTINUE_ACTION_CLASS;
 
 /** §1.4: owned/in-progress Continue (latest activity) > Gold Reset Start > Verify. */
 function pickGold(views: CourseView[], member: boolean): string | null {
-  // Not signed in / unconfirmed: the Gold Reset card's sign-in / join link is the gold.
-  if (!member || views.some((v) => isExplorerCourse(v.catalog.slug) && v.state === "verify")) return "verify";
+  // Not Linked: the Gold Reset card's verify link is the gold (logged out / unconfirmed only; Explorers get outlines).
+  if (!member) return "verify";
   const active = views
     .filter((v) => ["owned", "free_progress"].includes(v.state))
     .sort((a, b) => (b.lastActivity ?? "").localeCompare(a.lastActivity ?? ""));
@@ -42,21 +41,17 @@ function CardAction({ v, gold, explorer }: { v: CourseView; gold: boolean; explo
   const learnLabel = continueLabel(action, v.done, { start: "Start →", resume: "Continue →" }) ?? (v.done === 0 ? "Start →" : "Continue →");
   switch (v.state) {
     case "verify":
-      // Gold Reset is free for a confirmed Explorer (Start/Continue). Logged out / unconfirmed still go through
-      // the join door to sign in. Paid courses are Linked-only: outline "Link", never Buy.
-      // Amendment v1.2 (1): the Link copy is for signed-in Explorers only. Logged out / unconfirmed keep main's
-      // "Members-only" copy and sign-in path (no ACCM mention, so no IB line on this page).
-      return isExplorerCourse(slug) ? (
-        <Link href={joinPath(GOLD_RESET_PATH)} className={style(gold)}>{ME.heroEmpty}</Link>
-      ) : explorer ? (
+      // ACCM-first gate (spec §2 G): every course, Gold Reset included, shows the /locked card's lock line, no price badge.
+      // Signed-in Explorers get the outline "Link"; logged out / unconfirmed keep the verify path (never Buy).
+      return explorer ? (
         <>
-          <p className="text-sm text-muted-foreground">{ME.lockedExplorer}</p>
+          <p className="text-sm text-muted-foreground">{LOCKED_COPY.tl.h1}</p>
           <Link href="/system/join" className={style(false)}>{ME.home.linkCta}</Link>
         </>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{ME.membersOnlyCourses}</p>
-          <Link href="/system/join" className={style(false)}>{ME.verifyCta}</Link>
+          <p className="text-sm text-muted-foreground">{LOCKED_COPY.tl.h1}</p>
+          <Link href="/system/join" className={style(gold)}>{ME.verifyCta}</Link>
         </>
       );
     case "free_new":
@@ -114,7 +109,7 @@ function CardAction({ v, gold, explorer }: { v: CourseView; gold: boolean; explo
 
 const CHIP: Record<CourseView["state"], [string, "neutral" | "amber" | "green" | "red" | "gold"] | null> = {
   verify: null,
-  free_new: ["Free", "gold"],
+  free_new: ["New", "gold"],
   free_progress: ["In progress", "gold"],
   free_done: ["Done ✓", "green"],
   not_owned: ["Available", "neutral"],
@@ -129,7 +124,7 @@ const CHIP: Record<CourseView["state"], [string, "neutral" | "amber" | "green" |
 export default async function CoursesPage() {
   const { loggedIn, membership, views } = await getAllCourseViews();
   const t = await getTier({ loggedIn, membership });
-  const member = showMembersNav(membership, t.tier === "explorer");
+  const member = showMembersNav(membership);
   const gold = pickGold(views, member);
 
   const page = (
@@ -150,7 +145,7 @@ export default async function CoursesPage() {
           return (
             <li key={v.catalog.slug}>
               <article
-                aria-label={`${v.catalog.title}, ${v.pricePhp > 0 ? cardPriceLine(v.pricePhp) : v.catalog.priceLine}, ${chip?.[0] ?? (isExplorerCourse(v.catalog.slug) ? "Free" : "Linked only")}`}
+                aria-label={`${v.catalog.title}, ${v.pricePhp > 0 ? cardPriceLine(v.pricePhp) : v.catalog.priceLine}, ${chip?.[0] ?? "Linked only"}`}
                 className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">

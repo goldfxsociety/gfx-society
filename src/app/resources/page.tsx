@@ -6,9 +6,9 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Resources",
-  description: "Free gold trading tools and resources from GFX Society.",
+  description: "Gold trading tools and resources from GFX Society.",
   alternates: { canonical: "/resources" },
-  openGraph: { title: "Resources", description: "Free gold trading tools and resources from GFX Society.", url: "/resources", images: ["/opengraph-image"] },
+  openGraph: { title: "Resources", description: "Gold trading tools and resources from GFX Society.", url: "/resources", images: ["/opengraph-image"] },
 };
 
 
@@ -51,7 +51,7 @@ export default async function ResourcesPage() {
         </span>
         <h1 className="text-2xl font-bold tracking-tight">Trader Toolkit</h1>
         <p className="text-sm text-muted-foreground">
-          Everything you need before you start — all free.
+          Tools you can use before you start.
         </p>
       </div>
 

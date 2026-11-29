@@ -8,19 +8,17 @@ import { SevenDayChecklist } from "@/components/funnel/seven-day-checklist";
 import { LanguageSwitch } from "@/components/academy/language-switch";
 import { StarterCta } from "@/components/academy/starter-cta";
 import { TITLE, DESCRIPTION, HERO, PATH, LESSON_NOTE, OPEN_LESSON, DAYS, BOX, RISK_LINE_EN, FAQ, DISCLAIMER, PRIVACY } from "@/content/en-gold-starter";
+import { requireLinked } from "@/lib/members/membership";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
-  alternates: {
-    canonical: "/en/academy/gold-starter",
-    languages: { en: "/en/academy/gold-starter", "fil-PH": "/academy/gold-starter", "x-default": "/academy/gold-starter" },
-  },
+  // ACCM-first gate (spec §1): Linked-only (EN twin locks like PH), noindex, out of the sitemap; hreflang pair removed.
+  robots: { index: false, follow: false },
   openGraph: { title: TITLE, description: DESCRIPTION, url: "/en/academy/gold-starter", locale: "en", images: ["/opengraph-image"] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-export const revalidate = 3600;
 
 async function lessonMinutes(): Promise<Record<string, number>> {
   try {
@@ -37,6 +35,7 @@ async function lessonMinutes(): Promise<Record<string, number>> {
 }
 
 export default async function EnGoldStarterPage() {
+  await requireLinked("/en/academy/gold-starter"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const minutes = await lessonMinutes();
   return (
     <div lang="en" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-10">
@@ -48,7 +47,7 @@ export default async function EnGoldStarterPage() {
         <h1 className="text-3xl font-bold tracking-tight">{HERO.h1}</h1>
         <p className="leading-relaxed text-muted-foreground">
           A 5-step path and a 7-day checklist to help you understand gold (XAUUSD) <strong>before</strong> you trade real
-          money. Free, and no sign-up needed.
+          money.
         </p>
         <StarterCta className={cn(buttonVariants({ size: "lg" }), "min-h-12 w-full text-base sm:w-auto sm:self-start")}>
           {HERO.cta}

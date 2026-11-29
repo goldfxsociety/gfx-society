@@ -108,7 +108,7 @@ export default function SignupPage() {
         <CardHeader>
           <CardTitle><h1 className="text-lg font-semibold">Create your GFX Society account</h1></CardTitle>
           <CardDescription>
-            Free forever — this just saves your progress across devices.
+            This saves your progress across devices.
           </CardDescription>
         </CardHeader>
         <CardContent>

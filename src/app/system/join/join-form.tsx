@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { DepositInfo } from "@/components/members/deposit-info";
 import { markExplorerSeen } from "@/components/members/flip-banner";
 import { Input } from "@/components/ui/input";
 import { Expander } from "@/components/layout/expander";
 import { REQUEST_COPY, REQUEST_COPY_EN } from "@/content/access-request";
+import { UuDiscordMutedLink } from "@/components/funnel/gate-lines";
 import { JOIN_COPY, JOIN_COPY_EN } from "@/content/members-gate";
 import { ACCM_CONFIRM_MAIL_LIVE } from "@/lib/members/access-request";
 import type { JoinBase } from "@/lib/members/routes";
@@ -25,10 +26,6 @@ type Props = {
   academyEmail: string;
   /** The user's active request, if any (pending / awaiting_email_confirm). */
   request: JoinRequestView | null;
-  /** Sprint 3: where "Ituloy ang Gold Reset" goes (the safe Gold Reset `next`, else the course page). */
-  goldResetHref: string;
-  /** Sprint 3: `next` is a Gold Reset page, so the consent submit reads "Ituloy ang Gold Reset" (spec §2.2). */
-  forGoldReset?: boolean;
   /** Amendment v1.2 (3): server presence check (flag + secrets). Only then may the copy say a link was sent. */
   mailerCanSend?: boolean;
   /** "en" on /en/system/join: same logic and actions, English copy (simplicity spec v2). */
@@ -43,7 +40,7 @@ const copyFor = (lang: "tl" | "en") =>
 const link = "inline-flex min-h-11 items-center self-start py-2 text-left text-sm underline";
 
 /** Logged-in, not-yet-member: consent + verify, then (no_match) the request form and the optional help. */
-export function JoinForm({ next, consentRecorded, academyEmail, request, goldResetHref, forGoldReset = false, mailerCanSend = false, lang = "tl" }: Props) {
+export function JoinForm({ next, consentRecorded, academyEmail, request, mailerCanSend = false, lang = "tl" }: Props) {
   const { C, R, base, accm } = copyFor(lang);
   const [verify, verifyAction, verifying] = useActionState<JoinState, FormData>(joinConsent, { result: "idle" });
   const [sent, requestAction, sending] = useActionState<RequestState, FormData>(submitAccessRequest, { result: "idle" });
@@ -55,8 +52,10 @@ export function JoinForm({ next, consentRecorded, academyEmail, request, goldRes
   const submitted = sent.result === "pending" || sent.result === "awaiting_email_confirm";
   const active = !submitted && request && request.status !== "matched" ? request : null;
   const noMatch = verify.result === "no_match" || Boolean(active) || submitted || sent.result !== "idle";
-  // One gold CTA: Verify until the request form is open; none while a request is waiting.
-  const showVerify = !(noMatch && (formOpen || active || submitted));
+  // ACCM-first gate (spec §2 E): on no_match the request form is open right away (its Submit is the one gold);
+  // an active request shows its status and an "update" toggle. None while a request is waiting.
+  const showForm = noMatch && !submitted && (formOpen || !active);
+  const showVerify = !(noMatch && (showForm || active || submitted));
 
   const verifyMsg =
     verify.result === "consent_required" ? C.consentRequired
@@ -97,7 +96,7 @@ export function JoinForm({ next, consentRecorded, academyEmail, request, goldRes
             </p>
           )}
           <Button type="submit" className="h-11 w-full" disabled={verifying || !consent}>
-            {forGoldReset ? C.continueGoldReset : C.submit}
+            {C.submit}
           </Button>
         </form>
       )}
@@ -111,50 +110,43 @@ export function JoinForm({ next, consentRecorded, academyEmail, request, goldRes
               : active && !formOpen ? (active.status === "awaiting_email_confirm" ? (mailerCanSend ? R.submittedAwaiting : R.submittedAwaitingSaved) : R.activeRequest(active.submitted))
               : ""}
           </div>
-          {/* Sprint 3 (spec §2.2): consent is on file, so Gold Reset is open while they wait. Outline, never gold. */}
-          <Link href={goldResetHref} className={`${buttonVariants({ variant: "outline" })} h-11 w-full`} data-testid="join-continue-gold-reset">
-            {C.continueGoldReset}
-          </Link>
-          {/* All muted help under one "May problema?" / "Having trouble?" (simplicity spec P2.5); opens on no_match. */}
-          <Expander summary={C.helpSummary} open testId="join-help">
-            {!submitted && (
-              <button
-                type="button"
-                aria-expanded={formOpen}
-                aria-controls="access-request-form"
-                onClick={() => setFormOpen((v) => !v)}
-                className={`${link} text-muted-foreground`}
-              >
-                {active ? R.updateLink : R.openLink}
-              </button>
-            )}
-            {!submitted && formOpen && (
-              <RequestForm
-                action={requestAction}
-                state={sent}
-                pending={sending}
-                next={next}
-                academyEmail={academyEmail}
-                ibName={active?.ibName ?? ""}
-                lang={lang}
-              />
-            )}
-            <Link href={accm} className={`${link} text-muted-foreground`}>
-              {R.noAccmLink}
-            </Link>
-            <DepositInfo lang={lang} />
-            <TransferHelp lang={lang} />
-            <Link href="/academy" className={link}>
-              {C.notVerifiedAcademyLink}
-            </Link>
-          </Expander>
+          {!submitted && active && (
+            <button
+              type="button"
+              aria-expanded={formOpen}
+              aria-controls="access-request-form"
+              onClick={() => setFormOpen((v) => !v)}
+              className={`${link} text-muted-foreground`}
+            >
+              {R.updateLink}
+            </button>
+          )}
+          {showForm && (
+            <RequestForm
+              action={requestAction}
+              state={sent}
+              pending={sending}
+              next={next}
+              academyEmail={academyEmail}
+              ibName={active?.ibName ?? ""}
+              lang={lang}
+            />
+          )}
+          {submitted ? (
+            <UuDiscordMutedLink page="join" en={lang === "en"} />
+          ) : (
+            <>
+              {/* Spec §2 D/E: Transfer is visible (always expanded) on no_match; mailto stays outline here. */}
+              <TransferHelp lang={lang} expanded />
+              <Link href={`${accm}?step=register`} className={`${link} text-muted-foreground`}>
+                {C.registerLink}
+              </Link>
+            </>
+          )}
         </div>
       )}
       {!noMatch && (
         <Expander summary={C.helpSummary} testId="join-help">
-          <Link href="/academy" className={link}>
-            {C.academyLink}
-          </Link>
           <Link href={accm} className={`${link} text-xs text-muted-foreground`}>
             {C.accmLink}
           </Link>

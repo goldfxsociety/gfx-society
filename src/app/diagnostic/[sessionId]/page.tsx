@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DiagnosticFlow } from "@/components/diagnostic/diagnostic-flow";
+import { requireLinked } from "@/lib/members/membership";
 
 export default async function DiagnosticQuestionsPage({
   params,
@@ -8,6 +9,7 @@ export default async function DiagnosticQuestionsPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = await params;
+  await requireLinked(`/diagnostic/${sessionId}`); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
 
   const {

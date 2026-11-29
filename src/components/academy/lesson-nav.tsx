@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import type { NavLesson } from "@/lib/academy/lesson-sequence";
 import { NextStepLink } from "@/components/funnel/next-step-link";
 import { IB_DISCLOSURE_TEXT } from "@/config/partners";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
+import { OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
 import { LESSON_DISCORD_HREF, LESSON_DISCORD_LINK } from "@/content/accm-guide";
 import { Expander } from "@/components/layout/expander";
 import { JOIN_COPY, MEMBERS_ONLY_HINT } from "@/content/members-gate";
@@ -69,13 +69,14 @@ export function LessonNav({
                 Natapos mo na ang GFX Academy! 🎉 Keep journaling every trade.
               </p>
               <p className="mt-1 text-xs text-muted-foreground" data-testid="members-only-hint">{MEMBERS_ONLY_HINT}</p>
-              {/* Last Academy lesson: gold Join the Trading System (lesson-end-buttons spec); Discord is in LessonHelp. */}
+              {/* Last Academy lesson: gold CTA (lesson-end-buttons spec); Discord is in LessonHelp. Academy lessons are
+                  Linked only (ACCM-first gate), so it opens the member home (Design, PR85). */}
               <NextStepLink
                 location="academy_complete"
-                href="/system/join"
+                href={OPEN_SYSTEM_HREF}
                 className={cn(buttonVariants({ variant: "default" }), "mt-3 h-11 w-full")}
               >
-                {JOIN_SYSTEM_CTA}
+                {OPEN_SYSTEM_CTA}
               </NextStepLink>
               <p className="mt-2 text-xs text-muted-foreground">{IB_DISCLOSURE_TEXT}</p>
             </>

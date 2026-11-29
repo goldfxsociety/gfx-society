@@ -4,19 +4,21 @@
 // HTTP 200 before the page's notFound() runs (documented Next.js behaviour).
 // The proxy checks the slug first, using a small per-instance cache of
 // published level/lesson slugs (one anon-key REST call per 5 minutes).
-// On any lookup error it fails open (the page's own notFound() still renders).
+// On any lookup error it fails open (the page's own notFound() still renders) and caches the miss for the TTL:
+// since the ACCM-first gate (20261130_academy_members_only) anon can't read levels/lessons, so this stays quiet.
 
 type SlugIndex = { levels: Set<string>; lessons: Set<string> };
 
 const STATIC_ACADEMY_PAGES = new Set(["gold-starter"]);
 const TTL_MS = 5 * 60 * 1000;
-let cache: { at: number; index: SlugIndex } | null = null;
+let cache: { at: number; index: SlugIndex | null } | null = null;
 
 async function loadIndex(): Promise<SlugIndex | null> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.index;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
+  const miss = () => ((cache = { at: Date.now(), index: null }), null);
   try {
     const headers = { apikey: key, Authorization: `Bearer ${key}` };
     const [lv, ls] = await Promise.all([
@@ -26,7 +28,7 @@ async function loadIndex(): Promise<SlugIndex | null> {
         { headers, cache: "no-store" },
       ),
     ]);
-    if (!lv.ok || !ls.ok) return null;
+    if (!lv.ok || !ls.ok) return miss();
     const levels = (await lv.json()) as { slug: string }[];
     const lessons = (await ls.json()) as { slug: string; levels: { slug: string } | { slug: string }[] }[];
     const index: SlugIndex = {
@@ -37,11 +39,11 @@ async function loadIndex(): Promise<SlugIndex | null> {
         ),
       ),
     };
-    if (index.levels.size === 0) return null; // don't cache an empty/odd result
+    if (index.levels.size === 0) return miss(); // never cache an empty/odd index as real
     cache = { at: Date.now(), index };
     return index;
   } catch {
-    return null;
+    return miss();
   }
 }
 

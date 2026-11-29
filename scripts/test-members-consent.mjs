@@ -83,39 +83,38 @@ const gate = async (path, o) => {
   return loc ? `307 ${new URL(loc).pathname}${new URL(loc).search}` : `rewrite ${res.headers.get("x-middleware-rewrite") ?? ""}`;
 };
 const U = "11111111-1111-1111-1111-111111111111";
-await t("training: logged out -> /login?next=/training", async () => assert.equal(await gate("/training", {}), "307 /login?next=%2Ftraining"));
-await t("training: logged out lesson -> /login?next=<lesson>", async () => assert.equal(await gate("/courses/gold-strategy-basics/l1", {}), "307 /login?next=%2Fcourses%2Fgold-strategy-basics%2Fl1"));
-await t("training: password session + active -> allowed (no OTP needed)", async () => assert.equal(await gate("/training", { sub: U, membership: "active" }), "pass"));
-await t("training: password session + grace -> allowed", async () => assert.equal(await gate("/training", { sub: U, membership: "grace" }), "pass"));
-// Sprint 3 (explorer-linked-tiers-spec §2.1): /training is the Explorer home too; unconfirmed email -> join door copy.
-await t("training: confirmed non-member (Explorer) -> allowed", async () => assert.equal(await gate("/training", { sub: U }), "pass"));
-await t("training: unconfirmed non-member -> /system/join (next=/training is the default, so omitted)", async () => assert.equal(await gate("/training", { sub: U, unconfirmed: true }), "307 /system/join"));
-await t("Confirmed Explorer: Gold Reset lesson + capstone allowed without consent; /pay + /placement not", async () => {
-  for (const o of [{ sub: U }, { sub: U, consent: true }]) {
-    assert.equal(await gate("/courses/gold-reset/l1", o), "pass", JSON.stringify(o));
-    assert.equal(await gate("/courses/gold-reset/capstone", o), "pass", JSON.stringify(o));
-    assert.equal(await gate("/courses/gold-reset/pay", o), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fpay", JSON.stringify(o));
-    assert.equal(await gate("/courses/gold-reset/placement", o), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fplacement", JSON.stringify(o));
+// ACCM-first gate (accm-first-gate-spec.md v2 §1): non-Linked -> REWRITE (URL kept) to /locked?next=<path>, noindex.
+const L = (p, en = false) => `rewrite https://gfx.test/locked?next=${encodeURIComponent(p)}${en ? "&lang=en" : ""}`;
+const LOCKED = ["/academy", "/academy/foundations", "/academy/foundations/what-is-the-financial-market", "/academy/gold-starter", "/start",
+  "/diagnostic", "/diagnostic/s1/results", "/learning", "/dashboard", "/dashboard/competency/risk", "/training", "/courses/gold-reset",
+  "/courses/gold-reset/l1", "/courses/gold-reset/capstone", "/courses/gold-strategy-basics/l1"];
+await t("AC6: guest, unconfirmed, Explorer (consented or not) and pending-request user all get the same /locked rewrite", async () => {
+  for (const o of [{}, { sub: U, unconfirmed: true }, { sub: U }, { sub: U, consent: true }]) {
+    for (const p of LOCKED) assert.equal(await gate(p, o), L(p), `${JSON.stringify(o)} ${p}`);
+    assert.equal(await gate("/en/academy/gold-starter", o), L("/en/academy/gold-starter", true));
   }
 });
-await t("Unconfirmed signed-in user: Gold Reset lesson -> join door, deep link kept", async () =>
-  assert.equal(await gate("/courses/gold-reset/l1", { sub: U, unconfirmed: true }), "307 /system/join?next=%2Fcourses%2Fgold-reset%2Fl1"));
-await t("Explorer: Strategy Basics / Advanced Setups lessons stay Linked-only", async () => {
-  assert.equal(await gate("/courses/gold-strategy-basics/l1", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-strategy-basics%2Fl1");
-  assert.equal(await gate("/courses/gold-advanced-setups/l1", { sub: U, consent: true }), "307 /system/join?next=%2Fcourses%2Fgold-advanced-setups%2Fl1");
+await t("AC6: the /locked rewrite carries X-Robots-Tag: noindex", async () => {
+  globalThis.__gfxSupabase = fake({ sub: U });
+  const res = await trainingGate(new NextRequest("https://gfx.test/courses/gold-reset/l1"), NextResponse.next());
+  assert.equal(res.headers.get("x-robots-tag"), "noindex");
 });
-await t("Linked: all three courses pass the route gate (the DB still needs a purchase for paid lessons)", async () => {
-  for (const c of ["gold-reset", "gold-strategy-basics", "gold-advanced-setups"]) assert.equal(await gate(`/courses/${c}/l1`, { sub: U, membership: "active" }), "pass", c);
+await t("guest: no membership RPC before the lock (no allowlist lookup)", async () => {
+  const o = {}; await gate("/academy/foundations", o); assert.ok(!(o.calls ?? []).includes("my_membership"));
 });
-await t("journey 1: non-member lesson deep link kept through /system/join?next=", async () => assert.equal(await gate("/courses/gold-strategy-basics/l1", { sub: U }), "307 /system/join?next=%2Fcourses%2Fgold-strategy-basics%2Fl1"));
-await t("S8: delisted owner (password session) keeps bought lesson + capstone", async () => {
-  assert.equal(await gate("/courses/gold-strategy-basics/l1", { sub: U, owned: ["gold-strategy-basics"] }), "pass");
-  assert.equal(await gate("/courses/gold-strategy-basics/capstone", { sub: U, owned: ["gold-strategy-basics"] }), "pass");
+await t("Linked (active + grace, password session): every locked route passes", async () => {
+  for (const m of ["active", "grace"]) for (const p of [...LOCKED, "/en/academy/gold-starter"]) assert.equal(await gate(p, { sub: U, membership: m }), "pass", `${m} ${p}`);
 });
-await t("S8: owner path never opens /pay or /placement; unbought course -> /system/join", async () => {
-  assert.equal(await gate("/courses/gold-strategy-basics/pay", { sub: U, owned: ["gold-strategy-basics"] }), "307 /system/join?next=%2Fcourses%2Fgold-strategy-basics%2Fpay");
-  assert.equal(await gate("/courses/gold-strategy-basics/placement", { sub: U, owned: ["gold-strategy-basics"] }), "307 /system/join?next=%2Fcourses%2Fgold-strategy-basics%2Fplacement");
-  assert.equal(await gate("/courses/gold-advanced-setups/l1", { sub: U, owned: ["gold-strategy-basics"] }), "307 /system/join?next=%2Fcourses%2Fgold-advanced-setups%2Fl1");
+await t("open routes are not gated: /, /accm, /system/join, /courses, /resources, /broker, legal", async () => {
+  for (const p of ["/", "/accm", "/en/accm", "/system/join", "/en/system/join", "/courses", "/resources", "/broker", "/privacy", "/locked"]) assert.equal(await gate(p, {}), "pass", p);
+});
+await t("S8: delisted owner keeps a bought course page, lesson + capstone", async () => {
+  for (const p of ["/courses/gold-strategy-basics", "/courses/gold-strategy-basics/l1", "/courses/gold-strategy-basics/capstone"])
+    assert.equal(await gate(p, { sub: U, owned: ["gold-strategy-basics"] }), "pass", p);
+});
+await t("S8: owner path never opens /pay or /placement; unbought course -> /locked", async () => {
+  for (const p of ["/courses/gold-strategy-basics/pay", "/courses/gold-strategy-basics/placement", "/courses/gold-advanced-setups/l1"])
+    assert.equal(await gate(p, { sub: U, owned: ["gold-strategy-basics"] }), L(p), p);
 });
 await t("legacy /system/members: member -> /training, non-member -> /system/join", async () => {
   assert.equal(await gate("/system/members", { sub: U, membership: "active" }), "307 /training");

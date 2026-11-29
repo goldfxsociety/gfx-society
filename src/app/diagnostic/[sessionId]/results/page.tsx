@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { effectiveTier, MIN_ANSWERS_FOR_TIER } from "@/lib/diagnostic/scoring";
+import { requireLinked } from "@/lib/members/membership";
 
 const TIER_LABEL: Record<string, string> = {
   "No Data": "Not tested yet",
@@ -32,6 +33,7 @@ export default async function DiagnosticResultsPage({
   params: Promise<{ sessionId: string }>;
 }) {
   const { sessionId } = await params;
+  await requireLinked(`/diagnostic/${sessionId}/results`); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
 
   const {

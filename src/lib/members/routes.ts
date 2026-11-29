@@ -38,3 +38,12 @@ export function joinLoginPath(next: string | null | undefined, base: JoinBase = 
 export function joinSignupPath(next: string | null | undefined, base: JoinBase = "/system/join"): string {
   return `/signup?next=${encodeURIComponent(joinPath(next, base))}`;
 }
+
+/**
+ * ACCM-first gate (spec §2 E→F): where a match lands. The default and the /academy door (from /accm) go to
+ * /training?linked=1 (one-time "Naka-link na" line); any other safe deep link (e.g. a lesson from /locked) is kept.
+ */
+export function linkedLanding(next: string | null | undefined): string {
+  const p = memberNext(next);
+  return p === MEMBERS_HOME || p === "/academy" || p === "/academy/" ? `${MEMBERS_HOME}?linked=1` : p;
+}

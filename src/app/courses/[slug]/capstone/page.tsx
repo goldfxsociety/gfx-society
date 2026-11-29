@@ -8,8 +8,8 @@ import { ContentDisclaimerFooter } from "@/components/training/content-disclaime
 import { CapstoneChecklist } from "./capstone-checklist";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
-import { joinPath } from "@/lib/members/routes";
+import { JOIN_SYSTEM_CTA, OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
+import { lockedRewritePath } from "@/lib/members/tier";
 
 export const metadata: Metadata = { title: "Capstone | GFX", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -18,12 +18,10 @@ export default async function CapstonePage({ params }: { params: Promise<{ slug:
   const { slug } = await params;
   const catalog = findCatalog(slug);
   if (!catalog) notFound();
-  const { loggedIn, membership } = await getMembership();
-  if (!loggedIn) redirect(`/login?next=/courses/${slug}/capstone`);
+  const { membership } = await getMembership();
   const info = await getPaymentInfo(slug);
-  // S8 = A: a removed member keeps the capstone of a bought course. A confirmed Explorer gets the Gold Reset
-  // capstone (the DB answers "free").
-  if (membership === "none" && info.state !== "approved" && info.state !== "free") redirect(joinPath(`/courses/${slug}/capstone`));
+  // ACCM-first gate backup (proxy rewrites to /locked first). S8 = A: a removed member keeps a bought capstone.
+  if (membership === "none" && info.state !== "approved") redirect(lockedRewritePath(`/courses/${slug}/capstone`));
   if (!info.course_id) redirect(`/courses/${slug}`);
   const supabase = await createClient();
   const [{ data: cap }, { data: prog }] = await Promise.all([
@@ -44,9 +42,10 @@ export default async function CapstonePage({ params }: { params: Promise<{ slug:
       ) : (
         <p className="text-sm text-muted-foreground">Inihahanda pa ang capstone. Balikan mo ito mamaya.</p>
       )}
-      {/* Course end (lesson-end-buttons spec): the page's only gold button. */}
-      <Link href="/system/join" className={cn(buttonVariants({ variant: "default" }), "min-h-11 w-full")} data-testid="capstone-join">
-        {JOIN_SYSTEM_CTA}
+      {/* Course end (lesson-end-buttons spec): the page's only gold button. Linked -> member home (Design, PR85);
+          a delisted S8 owner (membership none) keeps the join door. */}
+      <Link href={membership === "none" ? "/system/join" : OPEN_SYSTEM_HREF} className={cn(buttonVariants({ variant: "default" }), "min-h-11 w-full")} data-testid="capstone-join">
+        {membership === "none" ? JOIN_SYSTEM_CTA : OPEN_SYSTEM_CTA}
       </Link>
       <ContentDisclaimerFooter disclaimer={cap?.disclaimer} />
     </div>

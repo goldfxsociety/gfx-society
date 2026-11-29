@@ -6,30 +6,28 @@ import { createClient } from "@/lib/supabase/server";
 import { FIRST_LESSON_PATH } from "@/config/academy";
 import { NextStepLink } from "@/components/funnel/next-step-link";
 import { IB_DISCLOSURE_TEXT } from "@/config/partners";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
+import { OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
 import { MEMBERS_ONLY_HINT } from "@/content/members-gate";
 import { FirstTouch } from "@/components/funnel/first-touch";
 import { SevenDayChecklist, type Day } from "@/components/funnel/seven-day-checklist";
 import { LanguageSwitch } from "@/components/academy/language-switch";
+import { requireLinked } from "@/lib/members/membership";
 
 // Copy: /workspace/gfx-funnel/drafts/01 + 04 (founder-approved). Broker-neutral:
 // no broker names, logos or partner links on this page (spec 08).
-const TITLE = "Gold Basics Starter Kit (Free) | GFX Society Academy";
+const TITLE = "Gold Basics Starter Kit | GFX Society Academy";
 const DESCRIPTION =
-  "Libreng 5-step na simula sa Gold (XAUUSD) trading para sa mga Pinoy: basics, cents account, stop loss, at ang 1% rule. Education only.";
+  "5-step na simula sa Gold (XAUUSD) trading para sa mga Pinoy: basics, cents account, stop loss, at ang 1% rule. Education only.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
-  alternates: {
-    canonical: "/academy/gold-starter",
-    languages: { en: "/en/academy/gold-starter", "fil-PH": "/academy/gold-starter", "x-default": "/academy/gold-starter" },
-  },
+  // ACCM-first gate (spec §1): Linked-only, noindex (academy/layout.tsx), out of the sitemap; hreflang pair removed.
+  robots: { index: false, follow: false },
   openGraph: { title: TITLE, description: DESCRIPTION, url: "/academy/gold-starter", images: ["/opengraph-image"] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
-export const revalidate = 3600;
 
 const RISK_LINE =
   "Kung magte-trade ka, start small sa cents account: pera lang na kaya mong mawala. Max 1% risk per trade, laging may stop loss.";
@@ -146,11 +144,6 @@ const DAYS: Day[] = [
 ];
 
 const FAQ = [
-  { q: "Libre ba talaga?", a: "Oo. Libreng basahin ang lahat ng Academy lessons, walang bayad." },
-  {
-    q: "Kailangan ko bang mag-sign up?",
-    a: "Hindi para magbasa. Optional ang sign-up kung gusto mong i-save ang progress mo.",
-  },
   {
     q: "Saan ako magte-trade?",
     a: "Hindi kami nagre-recommend ng broker dito. Sa Lesson 3, malalaman mo kung paano gumagana ang cents account, at matututunan mong mag-evaluate ng broker nang sarili mo.",
@@ -161,7 +154,7 @@ const FAQ = [
   },
   {
     q: "Magkano ang kailangan para magsimula?",
-    a: "Para matuto, zero: libre ang lessons. Kung magte-trade ka, cents account na maliit na pera lang na kaya mong mawala (may minimum deposit ang bawat broker), max 1% risk per trade, laging may stop loss.",
+    a: "Kung magte-trade ka, cents account na maliit na pera lang na kaya mong mawala (may minimum deposit ang bawat broker), max 1% risk per trade, laging may stop loss.",
   },
 ];
 
@@ -180,6 +173,7 @@ async function lessonMinutes(): Promise<Record<string, number>> {
 }
 
 export default async function GoldStarterPage() {
+  await requireLinked("/academy/gold-starter"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const minutes = await lessonMinutes();
   return (
     <div lang="fil" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-6 py-6 sm:py-10">
@@ -189,12 +183,12 @@ export default async function GoldStarterPage() {
       <section className="flex flex-col gap-3">
         <LanguageSwitch current="tl" />
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          GFX Society Academy · Libre
+          GFX Society Academy
         </p>
         <h1 className="text-3xl font-bold tracking-tight">Gold Basics Starter Kit</h1>
         <p className="leading-relaxed text-muted-foreground">
           5 maikling lessons at isang 7-araw na checklist para maintindihan ang Gold (XAUUSD){" "}
-          <strong>bago</strong> ka mag-trade ng totoong pera. Libre, at walang sign-up para magbasa.
+          <strong>bago</strong> ka mag-trade ng totoong pera.
         </p>
         <Link href={FIRST_LESSON_PATH} className={cn(buttonVariants({ size: "lg" }), "min-h-12 w-full text-base sm:w-auto sm:self-start")}>
           Simulan ang Lesson 1 →
@@ -281,12 +275,13 @@ export default async function GoldStarterPage() {
           Kapag ready ka na, puwede kang mag-join sa Trading System. Sa ngayon, focus muna sa Starter Kit at Lesson 1.
         </p>
         <p className="text-xs text-muted-foreground">{MEMBERS_ONLY_HINT}</p>
+        {/* Linked only page (ACCM-first gate): opens the member home (Design, PR85). */}
         <NextStepLink
           location="gold_starter_join"
-          href="/system/join"
+          href={OPEN_SYSTEM_HREF}
           className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:w-auto")}
         >
-          {JOIN_SYSTEM_CTA}
+          {OPEN_SYSTEM_CTA}
         </NextStepLink>
         <NextStepLink location="gold_starter_steps" className="inline-flex min-h-11 items-center self-start font-medium underline">
           Tingnan ang steps →

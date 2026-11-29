@@ -19,6 +19,10 @@ const IB = "Partner broker ng GFX ang ACCM.";
 const IB_EN = "ACCM is GFX's partner broker.";
 const LONG = "GFX Society provides trading education only — not financial advice.";
 const JOIN = "Join the Trading System";
+const OPEN = "Buksan ang Trading System →"; // PR85: Linked-only spots
+// ACCM-first gate (accm-first-gate-spec.md v2): locked routes serve the G card (URL kept); home + G gold -> /accm.
+const LOCK_GOLD = "May ACCM account ka na ba?", LOCK_GOLD_EN = "Do you have an ACCM account?";
+const LOCK_H1 = "Para sa members ang lessons na ito", LOCK_H1_EN = "These lessons are for members";
 // PR55 P2-1 rule, same counters as QA's risk-audit: once each per page, in visible text.
 const RISK_RE = /Max 1% risk per trade/g;
 const EDU_RE = /Education (?:lang|only),? (?:not|hindi) financial advice/gi;
@@ -78,11 +82,12 @@ const sessionCookie = (scn) => {
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox"] });
 const ctx = await browser.createBrowserContext();
+const text360 = (page) => page.evaluate(() => document.querySelector("main").innerText);
 const open = async (path, width, scn, { noJs = false } = {}) => {
   for (const c of await ctx.cookies()) await ctx.deleteCookie(c);
   if (scn) await ctx.setCookie(sessionCookie(scn));
   const page = await ctx.newPage();
-  if (noJs) await page.setJavaScriptEnabled(false); // /go/<code> client-redirects to /academy after 1.5 s
+  if (noJs) await page.setJavaScriptEnabled(false); // /go/<code> client-redirects to the gate home (/) after 1.5 s (PR85)
   await page.setViewport({ width, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.goto(BASE + path, { waitUntil: "networkidle0" });
   return page;
@@ -110,22 +115,24 @@ async function measure(page) {
 }
 
 const PAGES = [
-  { slug: "home", path: "/", gold: JOIN, risk: RISK_LINE, ib: IB, ibMuted: true },
+  { slug: "home", path: "/", gold: LOCK_GOLD, risk: RISK_LINE, ib: IB, ibMuted: true },
   { slug: "member-home", path: "/training", scn: "member", gold: "Ituloy →", risk: RISK_LINE, noIb: true },
-  { slug: "accm", path: "/accm", gold: JOIN, risk: RISK_LINE, ib: IB, lang: "fil" },
-  { slug: "en-accm", path: "/en/accm", gold: JOIN, risk: RISK_EN, ib: IB_EN, lang: "en" },
+  { slug: "accm", path: "/accm", gold: "Wala pa — mag-register", eduOnly: true, ib: IB, lang: "fil" },
+  { slug: "en-accm", path: "/en/accm", gold: "No — register", eduOnly: true, ib: IB_EN, lang: "en" },
   { slug: "broker", path: "/broker", gold: JOIN, ib: IB, lang: "fil", noShared: true },
   { slug: "en-broker", path: "/en/broker", gold: JOIN, ib: IB_EN, lang: "en", noShared: true },
   { slug: "system-join", path: "/system/join", gold: "Log in with your Academy account", risk: RISK_LINE, ib: IB, lang: "fil" },
   { slug: "en-system-join", path: "/en/system/join", gold: "Log in with your Academy account", risk: RISK_EN, ib: IB_EN, lang: "en" },
-  { slug: "academy", path: "/academy", gold: JOIN, risk: RISK_LINE, ib: IB, shot: false },
-  { slug: "start", path: "/start", gold: JOIN, risk: RISK_LINE, ib: IB, shot: false },
+  { slug: "academy-locked", path: "/academy", gold: LOCK_GOLD, eduOnly: true, ib: IB, locked: LOCK_H1 },
+  { slug: "start-locked", path: "/start", gold: LOCK_GOLD, eduOnly: true, ib: IB, locked: LOCK_H1, shot: false },
   { slug: "community", path: "/community", gold: JOIN, risk: RISK_LINE, ib: IB },
-  { slug: "gold-starter", path: "/academy/gold-starter", gold: "Simulan ang Lesson 1", ib: IB, noShared: true },
+  { slug: "gold-starter-locked", path: "/academy/gold-starter", gold: LOCK_GOLD, eduOnly: true, ib: IB, locked: LOCK_H1, shot: false },
+  { slug: "gold-starter", path: "/academy/gold-starter", scn: "member", gold: "Simulan ang Lesson 1", ib: IB, noShared: true },
   { slug: "resources", path: "/resources", gold: null, risk: RISK_LINE, ib: IB },
   { slug: "go", path: "/go/ig_bio", gold: "Start learning", risk: RISK_LINE, ib: IB, noJs: true, outline: JOIN },
   // Variant B (en-gold-starter-risk-fix.md §1): own risk sentence (RISK_LINE_EN) + Disclaimer carry both once.
-  { slug: "en-gold-starter", path: "/en/academy/gold-starter", gold: "Start Day 1", lang: "en", noShared: true },
+  { slug: "en-gold-starter-locked", path: "/en/academy/gold-starter", gold: LOCK_GOLD_EN, eduOnly: true, ib: IB_EN, locked: LOCK_H1_EN, lang: "en" },
+  { slug: "en-gold-starter", path: "/en/academy/gold-starter", scn: "member", gold: "Start Day 1", lang: "en", noShared: true },
   // Follow-up PR (P2.6): compact /system, /courses, /account.
   { slug: "system", path: "/system", gold: JOIN, risk: RISK_LINE, ib: IB, lang: "fil" },
   { slug: "courses", path: "/courses", gold: null, risk: RISK_LINE },
@@ -134,8 +141,9 @@ const PAGES = [
   { slug: "account-member", inlineOk: true, path: "/account", scn: "member", gold: null, risk: RISK_LINE },
   { slug: "account-fresh", inlineOk: true, path: "/account", scn: "fresh", gold: null, risk: RISK_LINE },
   // Sprint 3 (explorer-linked-tiers-spec v1.1): Explorer home + /courses, one gold each.
-  { slug: "explorer-home", path: "/training", scn: "explorer", gold: "Ituloy →", risk: RISK_LINE, noIb: true },
-  { slug: "explorer-home-consented", path: "/training", scn: "fresh", gold: "Ituloy →", risk: RISK_LINE, noIb: true },
+  // ACCM-first gate: Explorers (consented or not) get the same G card on /training.
+  { slug: "explorer-home-locked", path: "/training", scn: "explorer", gold: LOCK_GOLD, eduOnly: true, ib: IB, locked: LOCK_H1 },
+  { slug: "explorer-home-consented-locked", path: "/training", scn: "fresh", gold: LOCK_GOLD, eduOnly: true, ib: IB, locked: LOCK_H1, shot: false },
   { slug: "courses-explorer", path: "/courses", scn: "explorer", gold: null, risk: RISK_LINE, noIb: true },
   { slug: "courses-explorer-consented", path: "/courses", scn: "fresh", gold: null, risk: RISK_LINE, noIb: true },
 ];
@@ -151,13 +159,18 @@ try {
       if (pg.gold) check(r.gold.length === 1 && r.gold[0].startsWith(pg.gold), `${L}: exactly one gold, "${pg.gold}"`, JSON.stringify(r.gold));
       else check(r.gold.length <= 1, `${L}: at most one gold`, JSON.stringify(r.gold));
       if (pg.slug !== "member-home") {
-        check(cnt(r.text, RISK_RE) === 1 && cnt(r.text, EDU_RE) === 1, `${L}: "Max 1% risk per trade" x1 and "not financial advice" x1 (visible)`, `risk=${cnt(r.text, RISK_RE)} edu=${cnt(r.text, EDU_RE)}`);
+        if (pg.eduOnly) check(cnt(r.text, RISK_RE) === 0 && cnt(r.text, EDU_RE) === 1, `${L}: education line x1, no 1% line (gate card / fork, spec §2)`, `risk=${cnt(r.text, RISK_RE)} edu=${cnt(r.text, EDU_RE)}`);
+        else check(cnt(r.text, RISK_RE) === 1 && cnt(r.text, EDU_RE) === 1, `${L}: "Max 1% risk per trade" x1 and "not financial advice" x1 (visible)`, `risk=${cnt(r.text, RISK_RE)} edu=${cnt(r.text, EDU_RE)}`);
         if (pg.noShared) check(!r.text.includes(RISK_LINE) && !r.text.includes(RISK_EN), `${L}: no extra shared short line (own risk text carries both)`);
         console.log(`INFO ${L}: hidden (closed expanders) risk=${cnt(r.hidden, RISK_RE)} edu=${cnt(r.hidden, EDU_RE)}`);
       }
       check(r.small.length === 0, `${L}: tap targets >= 44px`, JSON.stringify(r.small));
       if (pg.risk) check(r.text.split(pg.risk).length - 1 === 1, `${L}: risk line visible once`, r.text.slice(0, 200));
       if (pg.ib) check(r.text.includes(pg.ib), `${L}: IB line visible`);
+      if (pg.locked) {
+        check(r.text.includes(pg.locked) && new URL(p.url()).pathname === pg.path, `${L}: G card served, URL kept`, p.url());
+        check(!(await p.$('main a[href^="/academy/"], main a[href^="/courses/gold-reset/"]')), `${L}: no lesson links on the G card`);
+      }
       if (pg.outline) {
         const o = await p.evaluate((t) => [...document.querySelectorAll("main a")].filter((a) => a.textContent.trim() === t).map((a) => a.getAttribute("href")), pg.outline);
         check(o.length === 1 && o[0] === "/system/join", `${L}: outline "${pg.outline}" -> /system/join`, JSON.stringify(o));
@@ -168,21 +181,19 @@ try {
           const el = [...document.querySelectorAll("p")].find((e) => e.textContent.includes(ib));
           if (!el) return null;
           const cs = getComputedStyle(el);
-          return { size: parseFloat(cs.fontSize), color: cs.color, inCta: Boolean(el.closest("a, button")), inFooter: Boolean(el.closest('[data-testid="home-footer"]')), count: document.body.innerText.split(ib).length - 1 };
+          return { size: parseFloat(cs.fontSize), color: cs.color, inCta: Boolean(el.closest("a, button")), inGate: Boolean(el.closest('[data-testid="accm-lines"]')), count: document.body.innerText.split(ib).length - 1 };
         }, pg.ib);
-        check(m && m.size <= 12.5 && m.color !== "rgb(212, 160, 23)" && !m.inCta && m.inFooter && m.count === 1, `${L}: IB line once, small muted text in the footer (not a button/link)`, JSON.stringify(m));
+        check(m && m.size <= 12.5 && m.color !== "rgb(212, 160, 23)" && !m.inCta && m.inGate && m.count === 1, `${L}: IB line once, small muted text right under the ACCM gold (AC1, not a button/link)`, JSON.stringify(m));
       }
       if (pg.noIb) check(!r.text.includes(IB), `${L}: no IB line in members area`);
       if (pg.lang) check(r.lang === pg.lang, `${L}: lang="${pg.lang}" wrapper`, String(r.lang));
       if (pg.path.startsWith("/en/")) check(!/[^\w](ang|lang|mo|namin|kung|hindi|laging|muna)[^\w]/i.test(r.text), `${L}: no Taglish in main`, r.text.match(/.{0,30}[^\w](ang|lang|mo|namin|kung|hindi|laging|muna)[^\w].{0,30}/i)?.[0]);
       if (pg.path.endsWith("/accm")) {
         const a = await p.evaluate(() => {
-          const d = document.querySelector('[data-testid="risk-details"]');
-          return { closed: d && !d.open, inDetails: d?.textContent.includes("GFX Society provides trading education only"), boxes: [...document.querySelectorAll('fieldset input[type="checkbox"]')].filter((i) => i.getBoundingClientRect().height > 0).length };
+          const d = document.querySelector('[data-testid="how"]');
+          return { closed: d && !d.open, boxes: document.querySelectorAll('main input[type="checkbox"]').length };
         });
-        check(a.closed && a.inDetails && !r.text.includes(LONG), `${L}: long risk text only inside the closed Risk warning expander`, JSON.stringify(a));
-        check(a.boxes === 5, `${L}: self-check visible (5 boxes)`, String(a.boxes));
-        check(!r.text.includes("Start small. Kung magte-trade ka"), `${L}: long "Start small" paragraph not visible`);
+        check(a.closed && a.boxes === 0 && !r.text.includes(LONG), `${L}: fork only; guide + FAQ inside the closed "how" expander; no self-check boxes`, JSON.stringify(a));
       }
       if (pg.slug === "member-home") {
         const s = await p.evaluate(() => {
@@ -199,7 +210,7 @@ try {
           };
         });
         check(s.tag === "A" && s.href === "https://discord.gg/5HnHAhWjU" && s.target === "_blank" && /noopener/.test(s.rel || "") && /noreferrer/.test(s.rel || ""), `${L}: Signals card is the UU invite, new tab`, JSON.stringify(s));
-        check(s.text === "Signals Live signals sa Universe Unlimited" && !s.gold, `${L}: Signals copy, secondary not gold, no Coming soon`, JSON.stringify(s));
+        check(s.text.replace(/ \(bubukas sa bagong tab\)$/, "") === "Signals Live signals sa Universe Unlimited" && !s.gold, `${L}: Signals copy, secondary not gold, no Coming soon`, JSON.stringify(s));
         check(s.minH >= 44, `${L}: Signals card is at least 44px`, s.minH);
         check(s.order, `${L}: card order Continue, Courses, Signals, Account`);
         console.log(`INFO ${L}: 4th card bottom ${Math.round(s.fold)}px of ${s.vh}px viewport`);
@@ -249,6 +260,9 @@ try {
       audited++;
       const why = [join && "gold Join", r.accmCta && "ACCM CTA", ib && "IB line"].filter(Boolean).join(" + ");
       const rc = cnt(r.text, RISK_RE), ec = cnt(r.text, EDU_RE);
+      // ACCM-first gate: the G card and the /accm fork carry the education line once and no 1% line (spec §2 A-G).
+      const gate = r.text.includes(LOCK_H1) || r.text.includes(LOCK_H1_EN) || /^\/(en\/)?accm$/.test(path);
+      if (gate) { check(rc === 0 && ec === 1, `audit 360 ${path}: gate (${why}) -> education line x1, no 1% line`, `risk=${rc} edu=${ec}`); continue; }
       check(rc === 1 && ec === 1, `audit 360 ${path}: ${why} -> "Max 1% risk per trade" x1, "not financial advice" x1`, `risk=${rc} edu=${ec}`);
       if (!SHARED_EXEMPT.has(path)) check(r.text.includes(en ? RISK_EN : RISK_LINE), `audit 360 ${path}: shared risk line visible`, r.text.slice(-300));
       console.log(`INFO audit ${path}: visible risk=${rc} edu=${ec}; hidden risk=${cnt(r.hidden, RISK_RE)} edu=${cnt(r.hidden, EDU_RE)}`);
@@ -259,7 +273,7 @@ try {
 
   // ---- /en/academy/gold-starter Variant B: cents-first copy; no ACCM mention, so no IB line (Design amendment 15 Nov) ----
   for (const width of [360, 414]) {
-    const p = await open("/en/academy/gold-starter", width);
+    const p = await open("/en/academy/gold-starter", width, "member"); // Linked only now
     const x = await p.evaluate(() => {
       const d = [...document.querySelectorAll("main details")].find((e) => e.querySelector("summary")?.textContent.trim() === "Where should I trade?");
       if (!d) return null;
@@ -268,7 +282,7 @@ try {
       return { ib: ib?.textContent ?? null, answer: d.querySelector("p")?.textContent, accm: /ACCM/.test(document.querySelector("main").innerText) };
     });
     check(x && x.ib === null && x.accm === false, `${width} /en/academy/gold-starter: ACCM not named, no IB line`, JSON.stringify(x));
-    check(x?.answer === "Lesson 3 explains how cents accounts work, if you want to try small real money you can afford to lose. A free MT5 demo is optional, only to learn the buttons. You'll learn how to check a broker's licence yourself.", `${width} /en/academy/gold-starter: Variant B FAQ answer`, x?.answer);
+    check(x?.answer === "Lesson 3 explains how cents accounts work, if you want to try small real money you can afford to lose. An MT5 demo is optional, only to learn the buttons. You'll learn how to check a broker's licence yourself.", `${width} /en/academy/gold-starter: Variant B FAQ answer`, x?.answer);
     const t = await p.evaluate(() => document.querySelector("main").innerText);
     check(t.includes("If you trade, start small with a cents account: only money you can afford to lose. Max 1% risk per trade, always with a stop loss.") && t.includes("Start small with a cents account: real money, but only small amounts you can afford to lose, always with a stop loss."), `${width} /en/academy/gold-starter: Variant B risk line + box item`);
     check(t.includes("Trading involves a real risk of loss. GoldFX Global is an education project of GFX Society. Education only, not financial advice. If you trade, start small (e.g. a cents account), max 1% risk per trade, always with a stop loss."), `${width} /en/academy/gold-starter: Disclaimer byte-intact`);
@@ -280,7 +294,7 @@ try {
     let p = await open(path, 360);
     await new Promise((r) => setTimeout(r, 300));
     let x = await p.evaluate(() => { const d = document.getElementById("discord"); return { tag: d?.tagName, open: d?.open, testid: d?.dataset.testid, ids: document.querySelectorAll("#discord").length, focus: document.activeElement?.tagName, y: Math.round(scrollY) }; });
-    check(x.tag === "DETAILS" && !x.open && x.testid === "help" && x.ids === 1, `360 ${path}: one id="discord" on the Discord step (closed without the fragment)`, JSON.stringify(x));
+    check(x.tag === "DETAILS" && !x.open && x.testid === "how" && x.ids === 1, `360 ${path}: one id="discord" on the Discord step (closed without the fragment)`, JSON.stringify(x));
     check(x.focus === "BODY" && x.y === 0, `360 ${path}: normal load never moves focus or scroll`, JSON.stringify(x));
     // Reached via #discord by hash change: opens and focuses the step's summary.
     await p.evaluate(() => { location.hash = "discord"; });
@@ -291,7 +305,7 @@ try {
     p = await open(`${path}#discord`, 360);
     await p.waitForFunction(() => document.getElementById("discord")?.open === true, { timeout: 5000 }).catch(() => {});
     x = await p.evaluate(() => { const d = document.getElementById("discord"); return { open: d?.open, text: d?.innerText ?? "", focusIsSummary: document.activeElement === d?.querySelector("summary") }; });
-    check(x.open && (x.text.includes("Universe Unlimited Discord →") || x.text.includes("coming soon")), `360 ${path}#discord: Discord step opens; UU invite label`, JSON.stringify(x));
+    check(x.open && x.text.includes("Universe Unlimited Discord") && x.text.includes("#verify"), `360 ${path}#discord: "how" step opens; UU #verify prep`, JSON.stringify(x));
     check(x.focusIsSummary, `360 ${path}#discord: keyboard focus on the step's summary`, JSON.stringify(x));
     // Native details, no trap: Tab moves on to the invite link inside, Enter on the summary still toggles.
     await p.keyboard.press("Tab");
@@ -324,29 +338,32 @@ try {
       await p.close();
     }
     // /broker link: muted, not gold, right href, 44px.
-    for (const [path, href] of [["/resources", "/broker"], ["/accm", "/broker"], ["/en/accm", "/en/broker"]]) {
+    // ACCM-first gate: /accm is the fork wireframe only (no broker link there any more).
+    for (const [path, href] of [["/resources", "/broker"]]) {
       p = await open(path, width);
       x = await p.$eval('[data-testid="broker-link"]', (a) => { const b = a.getBoundingClientRect(); const cs = getComputedStyle(a); return { href: a.getAttribute("href"), text: a.textContent.trim(), bg: cs.backgroundColor, color: cs.color, h: b.height, w: b.width }; }).catch(() => null);
       check(x && x.href === href && x.text === "Choosing a broker →" && x.bg !== "rgb(212, 160, 23)" && x.color !== "rgb(212, 160, 23)" && x.h >= 43.5 && x.w > 0, `${width} ${path}: muted "Choosing a broker →" -> ${href}`, JSON.stringify(x));
       await p.close();
     }
     // P3-6: members-only hint before the join click.
-    for (const path of ["/", "/start", "/community", "/academy/gold-starter"]) {
-      p = await open(path, width);
-      x = await p.evaluate((h, J) => {
+    // ACCM-first gate: home has no Join any more; /start is locked; gold-starter is Linked only.
+    // PR85 (Design): gold-starter is Linked only, so its link is "Buksan ang Trading System →" to /training.
+    for (const [path, scn, label, href] of [["/community", null, JOIN, "/system/join"], ["/academy/gold-starter", "member", OPEN, "/training"]]) {
+      p = await open(path, width, scn);
+      x = await p.evaluate((h, J, H) => {
         const hint = [...document.querySelectorAll("main p")].find((e) => e.textContent.trim() === h);
-        const join = [...document.querySelectorAll("main a")].find((a) => a.textContent.trim().startsWith(J) && a.getAttribute("href") === "/system/join");
+        const join = [...document.querySelectorAll("main a")].find((a) => a.textContent.trim().startsWith(J) && a.getAttribute("href") === H);
         return { hint: Boolean(hint && hint.getBoundingClientRect().height > 0), count: document.querySelector("main").innerText.split(h).length - 1,
           size: hint ? parseFloat(getComputedStyle(hint).fontSize) : 0, before: Boolean(hint && join && (hint.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING || (Math.abs(hint.getBoundingClientRect().top - join.getBoundingClientRect().bottom) <= 100 && hint.getBoundingClientRect().bottom <= window.innerHeight))) };
-      }, MEMBERS_ONLY, JOIN);
-      check(x.hint && x.count === 1 && x.size <= 12.5 && x.before, `${width} ${path}: one small "${MEMBERS_ONLY}" at the Join link (before it, or in the Home CTA group on the first screen)`, JSON.stringify(x));
+      }, MEMBERS_ONLY, label, href);
+      check(x.hint && x.count === 1 && x.size <= 12.5 && x.before, `${width} ${path}: one small "${MEMBERS_ONLY}" at the ${label} link (before it, or in the Home CTA group on the first screen)`, JSON.stringify(x));
       await p.close();
     }
     // Gold-starter: Design-approved next-step copy, then Join the Trading System first, ACCM steps second, one gold.
-    p = await open("/academy/gold-starter", width);
+    p = await open("/academy/gold-starter", width, "member");
     x = await p.evaluate(() => { const s = document.querySelector('[data-testid="gold-starter-next"]'); const links = [...s.querySelectorAll("a")].map((a) => [a.textContent.trim(), a.getAttribute("href"), getComputedStyle(a).backgroundColor]); return { links, discord: /discord|partner community/i.test(s.innerText), copy: s.querySelector('[data-testid="gold-starter-next-copy"]')?.innerText.trim(), old: /Para sa later/.test(s.innerText) }; });
     check(x.copy === "Kapag ready ka na, puwede kang mag-join sa Trading System. Sa ngayon, focus muna sa Starter Kit at Lesson 1." && !x.old, `${width} /academy/gold-starter: Design-approved next-step copy`, JSON.stringify({ copy: x.copy, old: x.old }));
-    check(x.links[0]?.[0] === JOIN && x.links[0][1] === "/system/join" && x.links[0][2] !== "rgb(212, 160, 23)" && x.links[1]?.[0].startsWith("Tingnan ang steps") && !x.discord, `${width} /academy/gold-starter: Join first, steps second, no Discord`, JSON.stringify(x));
+    check(x.links[0]?.[0] === OPEN && x.links[0][1] === "/training" && x.links[0][2] !== "rgb(212, 160, 23)" && x.links[1]?.[0].startsWith("Tingnan ang steps") && !x.discord, `${width} /academy/gold-starter: Open the Trading System first, steps second, no Discord`, JSON.stringify(x));
     if (OUT) await (await p.$('[data-testid="gold-starter-next"]')).screenshot({ path: `${OUT}/${width}-gold-starter-para-sa-later.png` });
     await p.close();
   }
@@ -371,6 +388,22 @@ try {
     check(p.url().includes("/go/ig_bio"), "/go: test stayed on the page (redirect neutralised)", p.url());
     await p.close();
   }
+  // PR85 (Design): /tt and /go/<code> land on the gate home with the same UTMs, and first-touch capture still runs there.
+  {
+    const r = await fetch(`${BASE}/tt`, { redirect: "manual" });
+    const loc = r.headers.get("location") ?? "";
+    check(r.status === 307 && /^(https?:\/\/[^/]+)?\/\?utm_source=tiktok&utm_medium=bio&utm_campaign=gold_pilot_2026q4&utm_content=tt_bio$/.test(loc), "/tt: 307 to /?utm_source=tiktok… (same UTMs)", `${r.status} ${loc}`);
+    const p = await ctx.newPage();
+    await p.setViewport({ width: 360, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await p.goto(`${BASE}/go/ig_bio`, { waitUntil: "networkidle0" });
+    await p.waitForFunction(() => location.pathname === "/", { timeout: 8000 }).catch(() => {});
+    const u = new URL(p.url());
+    await new Promise((res) => setTimeout(res, 300));
+    const ft = await p.evaluate(() => sessionStorage.getItem("gfx_first_touch_utm"));
+    check(u.pathname === "/" && u.searchParams.get("utm_source") === "instagram" && u.searchParams.get("utm_content") === "ig_bio", "/go/ig_bio: redirects to / with its UTMs", p.url());
+    check(Boolean(ft) && /instagram/.test(ft) && /ig_bio/.test(ft), "/go/ig_bio -> /: first-touch UTMs stored (gfx_first_touch_utm)", String(ft));
+    await p.close();
+  }
   // /en/system/join logged in: no_match -> Having trouble? -> J4 EN caption; same actions as PH.
   for (const width of [360, 414]) {
     const p = await open("/en/system/join", width, "fresh");
@@ -379,12 +412,10 @@ try {
     const btn = await p.evaluateHandle(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Link your ACCM account"));
     await btn.asElement().evaluate((e) => e.scrollIntoView({ block: "center" }));
     await btn.asElement().click();
-    await p.waitForFunction(() => document.body.innerText.includes("We couldn't verify your membership yet."), { timeout: 15000 });
-    const j4 = await p.evaluateHandle(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Already with ACCM under a different IB?"));
-    check(Boolean(j4.asElement()), `${width} /en/system/join no_match: "Having trouble?" help with the EN J4 link`);
-    await j4.asElement().evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await j4.asElement().click();
+    await p.waitForFunction(() => document.body.innerText.includes("We're still checking. Submit a request for review."), { timeout: 15000 });
+    // ACCM-first gate: request form visible and the Transfer template expanded on no_match (AC5, AC9).
     await p.waitForSelector("#j4-transfer-help");
+    check(Boolean(await p.$("#access-request-form")) && (await text360(p)).includes("No account yet? Register →"), `${width} /en/system/join no_match: form + Transfer expanded + register link`);
     r = await measure(p);
     check(r.text.includes("Template from the GFX team. Copy or open it as is."), `${width} /en/system/join J4: EN caption`);
     check(!/[^\w](ang|lang|mo|namin|kung|hindi|laging|muna)[^\w]/i.test(r.text), `${width} /en/system/join no_match: no Taglish`, r.text.match(/.{0,30}[^\w](ang|lang|mo|namin|kung|hindi|laging|muna)[^\w].{0,30}/i)?.[0]);
@@ -406,33 +437,34 @@ try {
       await p.close();
       return x;
     };
+    // ACCM-first gate (AC6, AC8): Explorers get the G card on /training (URL kept), no lesson links, no "Libre".
     let x = await home("explorer");
-    check(x.url === "/training" && x.badge === "Explorer", `${width} /training (explorer): Explorer home, badge "Explorer"`, JSON.stringify({ url: x.url, badge: x.badge }));
-    check(x.gold.length === 1 && x.gold[0][1] === "/courses/gold-reset/lesson-2", `${width} /training (explorer, no consent): one gold -> next Gold Reset lesson`, JSON.stringify(x.gold));
-    check(x.outline?.[0] === "I-link ang ACCM account mo →" && x.outline[1] === "/system/join", `${width} /training (explorer): outline "I-link ang ACCM account mo →"`, JSON.stringify(x.outline));
-    check(x.text.includes("Libre ang Academy at Gold Reset.") && x.linked === null, `${width} /training (explorer): Explorer lead, no Linked status`);
-    x = await home("fresh");
-    check(x.gold.length === 1 && x.gold[0][1] === "/courses/gold-reset/lesson-2", `${width} /training (consented explorer): one gold -> next Gold Reset lesson`, JSON.stringify(x.gold));
-    check(x.outline?.[1] === "/system/join", `${width} /training (consented explorer): outline Link stays`, JSON.stringify(x.outline));
+    const xf = await home("fresh");
+    for (const [scn, h] of [["explorer", x], ["fresh", xf]]) {
+      check(h.url === "/training" && h.text.includes(LOCK_H1) && h.badge === undefined, `${width} /training (${scn}): G card, URL kept, no Explorer home`, JSON.stringify({ url: h.url, badge: h.badge }));
+      check(h.gold.length === 1 && h.gold[0][1] === "/accm", `${width} /training (${scn}): one gold -> /accm`, JSON.stringify(h.gold));
+      check(!/Libre|Gold Reset/.test(h.text), `${width} /training (${scn}): no "Libre", no Gold Reset lesson`);
+    }
+    check(x.text === xf.text, `${width} /training: same card for Explorer with and without consent`);
     x = await home("member");
     check(x.badge === "Linked" && x.outline === null && x.linked === "Naka-link na ang ACCM account mo.", `${width} /training (member): badge "Linked", status line, no Link button`, JSON.stringify({ badge: x.badge, outline: x.outline, linked: x.linked }));
     check(!/Active member|VIP|PDE|profit|income|win.?rate|demo first/i.test(x.text), `${width} /training (member): no old badge / banned words`);
-    // /courses as an Explorer: Gold Reset "Libre"; paid courses show Link (outline), never Buy, never gold.
+    // /courses as an Explorer: every course (Gold Reset too) shows the lock line, no "Libre"; Link (outline), never Buy, never gold.
     for (const scn of ["explorer", "fresh"]) {
       const p = await open("/courses", width, scn);
       const c = await p.evaluate(() => ({
         text: document.querySelector("main").innerText,
         links: [...document.querySelectorAll("main a")].map((a) => [a.textContent.trim(), a.getAttribute("href"), getComputedStyle(a).backgroundColor]),
       }));
-      check(c.text.includes("Libre") && !/FREE para sa verified members/i.test(c.text), `${width} /courses (${scn}): Gold Reset "Libre", no "FREE para sa verified members"`);
+      check(!/Libre|\bFree\b/.test(c.text) && c.text.includes(LOCK_H1), `${width} /courses (${scn}): lock line, no "Libre" / "Free"`);
       const paidLink = c.links.filter((l) => /I-link ang ACCM account mo/.test(l[0]));
       check(paidLink.length >= 1 && paidLink.every((l) => l[2] !== "rgb(212, 160, 23)" && l[1].startsWith("/system/join")), `${width} /courses (${scn}): paid courses -> outline Link`, JSON.stringify(paidLink));
       check(!/\bBilhin\b|\bBuy\b/.test(c.text), `${width} /courses (${scn}): no Buy for Explorers`);
       if (OUT) await p.screenshot({ path: `${OUT}/${width}-tiers-courses-${scn}.png`, fullPage: true });
       await p.close();
     }
-    // Amendment v1.2 (1): logged out -> main's "Members-only" copy + sign-in path, 0 ACCM mentions, no IB line.
-    for (const path of ["/courses", "/courses/gold-strategy-basics", "/courses/gold-advanced-setups"]) {
+    // Logged out: /courses shows the lock line + Verify; /courses/<slug> is a locked route (G card, below).
+    for (const path of ["/courses"]) {
       const p = await open(path, width);
       const c = await p.evaluate(() => ({
         text: document.body.innerText, html: document.documentElement.outerHTML,
@@ -441,34 +473,38 @@ try {
       }));
       const n = (c.text.match(/ACCM/g) ?? []).length;
       check(n === 0 && !c.html.includes("I-link ang ACCM") && !c.text.includes("Partner broker ng GFX ang ACCM."), `${width} ${path} (logged out): 0 ACCM mentions, no Link copy, no IB line`, `ACCM x${n}`);
-      const want = path === "/courses" ? "Members-only ang courses. I-verify muna ang member email mo." : "Members-only ito. I-verify ang member email mo.";
-      check(c.text.includes(want) && c.verify.length >= 1 && c.verify.every((h) => h === "/system/join"), `${width} ${path} (logged out): main's Members-only copy + Verify membership -> /system/join`, JSON.stringify(c.verify));
+      const want = LOCK_H1;
+      check(c.text.includes(want) && c.verify.length >= 1 && c.verify.every((h) => h === "/system/join"), `${width} ${path} (logged out): lock line + Verify membership -> /system/join`, JSON.stringify(c.verify));
       check(c.gold.length <= 1, `${width} ${path} (logged out): at most one gold button`, JSON.stringify(c.gold));
       if (OUT) await p.screenshot({ path: `${OUT}/${width}-tiers-loggedout${path.replace(/\//g, "-")}.png`, fullPage: true });
       await p.close();
     }
-    // Signed-in Explorer on a paid course page: the Link copy (outline), no Members-only copy.
-    for (const path of ["/courses/gold-strategy-basics", "/courses/gold-advanced-setups"]) {
-      const p = await open(path, width, "explorer");
-      const c = await p.evaluate(() => ({ text: document.querySelector("main").innerText,
-        link: [...document.querySelectorAll("main a")].filter((a) => /I-link ang ACCM account mo/.test(a.textContent)).map((a) => [a.getAttribute("href"), getComputedStyle(a).backgroundColor]) }));
-      check(c.text.includes("Available 'pag naka-link na ang ACCM account mo.") && c.link.length === 1 && c.link[0][1] !== "rgb(212, 160, 23)" && !c.text.includes("Members-only ito."),
-        `${width} ${path} (explorer): Link copy (outline), no Members-only copy`, JSON.stringify(c.link));
-      await p.close();
+    // Course pages + Gold Reset lessons: guest, Explorer and consented Explorer all get the same G card (AC6).
+    for (const path of ["/courses/gold-reset", "/courses/gold-reset/lesson-1", "/courses/gold-strategy-basics", "/courses/gold-advanced-setups"]) {
+      const seen = [];
+      for (const scn of [null, "explorer", "fresh"]) {
+        const p = await open(path, width, scn);
+        const c = await p.evaluate(() => ({ text: document.querySelector("main").innerText, url: location.pathname,
+          robots: document.querySelector('meta[name="robots"]')?.content ?? "" }));
+        check(c.url === path && c.text.includes(LOCK_H1) && /noindex/.test(c.robots), `${width} ${path} (${scn ?? "guest"}): G card, URL kept, noindex`, JSON.stringify({ url: c.url, robots: c.robots }));
+        if (scn) seen.push(c.text);
+        await p.close();
+      }
+      check(seen[0] === seen[1], `${width} ${path}: same card for Explorer and consented Explorer`);
     }
   }
   {
-    // Route gate (proxy): confirmed Explorer opens Gold Reset (consent not required); paid courses stay Linked-only.
-    const go = async (path, scn) => { const p = await open(path, 360, scn); const u = new URL(p.url()); await p.close(); return u.pathname + u.search; };
-    check(!(await go("/courses/gold-reset/lesson-1", "fresh")).startsWith("/system/join"), "consented Explorer: Gold Reset lesson not sent to the join door");
-    check(!(await go("/courses/gold-reset/lesson-1", "explorer")).startsWith("/system/join"), "Explorer without consent: Gold Reset lesson not sent to the join door");
-    check((await go("/courses/gold-strategy-basics/lesson-1", "fresh")) === "/system/join?next=%2Fcourses%2Fgold-strategy-basics%2Flesson-1", "consented Explorer: Strategy Basics lesson -> join (Linked-only)");
-    check((await go("/courses/gold-advanced-setups/lesson-1", "fresh")) === "/system/join?next=%2Fcourses%2Fgold-advanced-setups%2Flesson-1", "consented Explorer: Advanced Setups lesson -> join (Linked-only)");
-    check((await go("/courses/gold-strategy-basics/lesson-1", "explorer")) === "/system/join?next=%2Fcourses%2Fgold-strategy-basics%2Flesson-1", "Explorer without consent: Strategy Basics lesson -> join (Linked-only)");
-    // Join door with next=Gold Reset: the consent submit reads "Ituloy ang Gold Reset" (one gold).
+    // Route gate (proxy, ACCM-first gate): every Gold Reset / paid lesson is the G card for non-Linked users (rewrite, not redirect).
+    const go = async (path, scn) => { const p = await open(path, 360, scn); const u = new URL(p.url()); const t = await text360(p); await p.close(); return [u.pathname + u.search, t.includes(LOCK_H1)]; };
+    for (const path of ["/courses/gold-reset/lesson-1", "/courses/gold-strategy-basics/lesson-1", "/courses/gold-advanced-setups/lesson-1"])
+      for (const scn of ["fresh", "explorer"]) {
+        const [u, locked] = await go(path, scn);
+        check(u === path && locked, `${scn}: ${path} -> G card, URL kept`, u);
+      }
+    // Join door with next=Gold Reset: no Gold Reset shortcut any more; one gold "I-link ang ACCM account mo".
     const p = await open("/system/join?next=%2Fcourses%2Fgold-reset", 360, "explorer");
     const r = await measure(p);
-    check(r.gold.length === 1 && r.gold[0] === "Ituloy ang Gold Reset", "/system/join?next=Gold Reset (explorer): one gold \"Ituloy ang Gold Reset\"", JSON.stringify(r.gold));
+    check(r.gold.length === 1 && r.gold[0] === "I-link ang ACCM account mo" && !r.text.includes("Gold Reset"), "/system/join?next=Gold Reset (explorer): one gold \"I-link ang ACCM account mo\", no Gold Reset shortcut", JSON.stringify(r.gold));
     await p.close();
   }
   // Language switch both ways keeps the query string.

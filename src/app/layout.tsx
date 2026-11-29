@@ -4,6 +4,7 @@ import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { SiteHeader } from "@/components/layout/site-header";
 import { BottomNav } from "@/components/layout/bottom-nav";
+import { isLinkedForNav } from "@/components/layout/bottom-nav-gate";
 import { Suspense } from "react";
 import { ReconsentGate } from "@/components/consent/reconsent-gate";
 import { SiteAnalytics } from "@/components/analytics/site-analytics";
@@ -36,7 +37,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const linked = await isLinkedForNav();
   return (
     <html
       lang="en"
@@ -48,7 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <ReconsentGate />
         </Suspense>
-        <BottomNav />
+        {/* Academy/Progress only for Linked users (QA PR85 P2-1). Awaited in the shell, not a Suspense boundary, so the
+            streamed markup is the same byte for byte for guests, Explorers and pending users (AC6). */}
+        <BottomNav linked={linked} />
         <SiteAnalytics />
       </body>
     </html>

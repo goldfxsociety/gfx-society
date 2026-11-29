@@ -11,7 +11,7 @@ export const ME = {
   badgeGrace: (date: string) => `Linked hanggang ${date}`,
   heroLabel: "Ituloy ang lesson mo",
   heroCta: "Ituloy →",
-  heroEmpty: "Simulan sa Gold Reset. Libre ito.",
+  heroEmpty: "Simulan sa Gold Reset.",
   chipLessons: (n: number, m: number) => `${n}/${m} lessons`,
   // Spec §6 A1 + Jarvis: no pass mark is set, so the chip counts quizzes done, not passed.
   chipQuiz: (n: number) => `${n} quiz done`,
@@ -38,12 +38,15 @@ export const ME = {
   home: {
     lead: "Ituloy ang training mo.",
     // Sprint 3 (spec §3). Explorer = signed in, not linked yet. No IB line here (members area).
-    explorerLead: "Libre ang Academy at Gold Reset. I-link ang ACCM account mo para sa iba pang Trading System courses.",
+    // ACCM-first gate: Explorers no longer reach /training (locked card); kept neutral, no price word.
+    explorerLead: "I-link ang ACCM account mo para mabuksan ang Academy at Trading System.",
     linkCta: "I-link ang ACCM account mo →",
     pendingStatus: "Iche-check namin ang ACCM account mo. I-refresh lang ang page anytime.",
     pendingLink: "Tingnan ang request",
     linkedStatus: "Naka-link na ang ACCM account mo.",
     flipBanner: "Linked na ang ACCM account mo.",
+    /** F. One-time line after a match (?linked=1), ACCM-first gate spec v2 §2 F. */
+    linkedNow: "Naka-link na ang account mo. Bukas na ang Academy at Trading System.",
     loadError: "Hindi ma-load ang page. Subukan ulit.",
     retry: "Subukan ulit",
     continueTitle: "Continue training",

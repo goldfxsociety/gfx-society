@@ -30,7 +30,7 @@ export const BROKER_COPY: BrokerCopy = {
   openCta: "Open ACCM Cents Account →",
   ib: IB_DISCLOSURE_TEXT,
   realMoney: "Real money, start small — max 1% risk per trade.",
-  demo: "Optional: may free demo sa loob ng MT5 app kung gusto mo lang matutunan ang buttons (Buy, Sell, SL/TP, Close). Hindi ito required, at hindi nito tine-train ang emotions mo.",
+  demo: "Optional: may demo sa loob ng MT5 app kung gusto mo lang matutunan ang buttons (Buy, Sell, SL/TP, Close). Hindi ito required, at hindi nito tine-train ang emotions mo.",
   back: "← Back to home",
 };
 
@@ -50,6 +50,6 @@ export const BROKER_COPY_EN: BrokerCopy = {
   openCta: "Open ACCM Cents Account →",
   ib: IB_DISCLOSURE_TEXT_EN,
   realMoney: "Real money, start small — max 1% risk per trade.",
-  demo: "Optional: there's a free demo inside the MT5 app if you just want to learn the buttons (Buy, Sell, SL/TP, Close). It isn't required, and it doesn't train your emotions.",
+  demo: "Optional: there's a demo inside the MT5 app if you just want to learn the buttons (Buy, Sell, SL/TP, Close). It isn't required, and it doesn't train your emotions.",
   back: "← Back to home",
 };

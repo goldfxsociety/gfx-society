@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { requireLinked } from "@/lib/members/membership";
 
 const COMPETENCY_LABEL: Record<string, string> = {
   foundations: "Foundations",
@@ -21,6 +22,7 @@ export default async function CompetencyLessonsPage({
   params: Promise<{ key: string }>;
 }) {
   const { key } = await params;
+  await requireLinked(`/dashboard/competency/${key}`); // ACCM-first gate backup (proxy rewrites to /locked first)
   if (!COMPETENCY_LABEL[key]) notFound();
 
   const supabase = await createClient();

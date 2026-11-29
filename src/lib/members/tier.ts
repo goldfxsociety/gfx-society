@@ -1,19 +1,20 @@
 /**
- * Explorer vs Linked tiers (Sprint 3, explorer-linked-tiers-spec.md v1.1 §1). Pure logic, no I/O, so the gate rules
+ * Explorer vs Linked tiers. ACCM-first gate (accm-first-gate-spec.md v2 §1) supersedes Sprint 3 §1–2 and #83:
+ * the Academy, Gold Reset and /training are Linked-only. Pure logic, no I/O, so the gate rules
  * are unit-tested offline (scripts/test-tiers.mjs). The DB (public.has_course_access / my_payment_info / RLS) enforces
  * the same rules; this only decides redirects and which screen to show.
  *
  *  - guest:    logged out, or signed in with an unconfirmed email. Not a tier: login / confirm-email screens.
- *  - explorer: signed in, confirmed email, my_membership() = 'none'. Free Academy + Gold Reset (no ACCM link required).
- *  - linked:   my_membership() = 'active' | 'grace'. Explorer + the existing paid-course path.
+ *  - explorer: signed in, confirmed email, my_membership() = 'none'. Nothing beyond the gate (locked card).
+ *  - linked:   my_membership() = 'active' | 'grace'. Academy, Gold Reset, /training and the paid-course path.
  * Funding is never part of the gate (§6.4). Matching is email-only (§6.3).
  */
 import type { Membership } from "@/lib/members/membership";
 
 export type Tier = "guest" | "explorer" | "linked";
 
-/** Courses an Explorer may open after a confirmed sign-in. Paid courses stay Linked-only. */
-export const EXPLORER_COURSES = ["gold-reset"] as const;
+/** Courses an Explorer may open. ACCM-first gate: none (Gold Reset is Linked-only too). Progress rows are kept. */
+export const EXPLORER_COURSES: readonly string[] = [];
 export const GOLD_RESET_PATH = "/courses/gold-reset";
 
 export function tierFrom(s: { loggedIn: boolean; confirmed: boolean; membership: Membership }): Tier {
@@ -22,7 +23,7 @@ export function tierFrom(s: { loggedIn: boolean; confirmed: boolean; membership:
 }
 
 export function isExplorerCourse(slug: string): boolean {
-  return (EXPLORER_COURSES as readonly string[]).includes(slug);
+  return EXPLORER_COURSES.includes(slug);
 }
 
 /**
@@ -34,28 +35,51 @@ export function isGoldResetPath(p: string | null | undefined): boolean {
   return Boolean(m) && m![1] !== "pay" && m![1] !== "placement";
 }
 
-export type CourseRoute = "allow" | "login" | "join";
+export type CourseRoute = "allow" | "locked";
+
+const isLinked = (m: Membership) => m === "active" || m === "grace";
 
 /**
- * HTTP gate for /courses/<slug>/<sub> (lesson, capstone, pay, placement), before S8 (bought-course) checks.
- * Linked: allow (the DB still requires a purchase for paid lessons). Confirmed Explorer: Gold Reset lessons + capstone
- * only, with no join-v2 / ACCM link required. Everyone else signed in: the join door ("Link" for paid courses).
+ * HTTP gate for /courses/<slug>[/<sub>] (course page, lesson, capstone, pay, placement), before S8 (bought-course) checks.
+ * Linked: allow (the DB still requires a purchase for paid lessons). Everyone else: the /locked card.
  */
-export function courseRouteAccess(
-  s: { loggedIn: boolean; membership: Membership; confirmed: boolean },
-  slug: string,
-  sub: string,
-): CourseRoute {
-  if (!s.loggedIn) return "login";
-  if (s.membership === "active" || s.membership === "grace") return "allow";
-  if (isExplorerCourse(slug) && sub !== "pay" && sub !== "placement" && s.confirmed) return "allow";
-  return "join";
+export function courseRouteAccess(s: { membership: Membership }): CourseRoute {
+  return isLinked(s.membership) ? "allow" : "locked";
 }
 
-/** /training: any signed-in, confirmed account (Explorer or Linked). Logged out -> login; unconfirmed -> join door. */
-export function trainingRouteAccess(s: { loggedIn: boolean; confirmed: boolean; membership: Membership }): CourseRoute {
-  if (!s.loggedIn) return "login";
-  return tierFrom(s) === "guest" ? "join" : "allow";
+/** /training: Linked only (ACCM-first gate). */
+export function trainingRouteAccess(s: { membership: Membership }): CourseRoute {
+  return isLinked(s.membership) ? "allow" : "locked";
+}
+
+/** The Academy (all levels + lessons, Gold Starter PH/EN), /start, /diagnostic*, /learning, /dashboard*: Linked only. */
+export function academyRouteAccess(s: { membership: Membership }): CourseRoute {
+  return isLinked(s.membership) ? "allow" : "locked";
+}
+
+/**
+ * Routes that serve the /locked card to non-Linked visitors (spec §1). `/courses` (the list) and `/resources` stay open.
+ * The proxy rewrites (URL kept) to /locked?next=<path>; EN Gold Starter adds lang=en.
+ */
+export const LOCKED_ROUTES: readonly RegExp[] = [
+  /^\/academy(?:\/.*)?$/,
+  /^\/en\/academy\/gold-starter\/?$/,
+  /^\/start\/?$/,
+  /^\/diagnostic(?:\/.*)?$/,
+  /^\/learning\/?$/,
+  /^\/dashboard(?:\/.*)?$/,
+  /^\/training\/?$/,
+  /^\/courses\/[^/]+(?:\/.*)?$/,
+];
+
+export function isLockedPath(path: string): boolean {
+  return LOCKED_ROUTES.some((r) => r.test(path));
+}
+
+/** The /locked rewrite target for a locked path (lang=en for the EN Gold Starter twin). */
+export function lockedRewritePath(path: string): string {
+  const en = path.startsWith("/en/");
+  return `/locked?next=${encodeURIComponent(path)}${en ? "&lang=en" : ""}`;
 }
 
 export type HomeGold =

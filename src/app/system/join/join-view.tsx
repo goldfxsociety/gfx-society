@@ -10,7 +10,6 @@ import { manilaDate } from "@/lib/members/access-request";
 import { accmConfirmMailCanSend } from "@/lib/members/accm-confirm-send";
 import { getMembership } from "@/lib/members/membership";
 import { MEMBERS_HOME, joinLoginPath, joinSignupPath, memberNext, type JoinBase } from "@/lib/members/routes";
-import { GOLD_RESET_PATH, isGoldResetPath } from "@/lib/members/tier";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { JoinForm, type JoinRequestView } from "./join-form";
@@ -36,9 +35,6 @@ export async function JoinView({ lang, nextParam }: { lang: "tl" | "en"; nextPar
   const link = "underline inline-flex min-h-11 items-center py-2";
   const pageHelp = (
     <Expander summary={C.helpSummary} testId="join-help">
-      <Link href="/academy" className={link}>
-        {C.academyLink}
-      </Link>
       <Link href={accm} className={cn(link, "text-xs")}>
         {C.accmLink}
       </Link>
@@ -88,8 +84,6 @@ export async function JoinView({ lang, nextParam }: { lang: "tl" | "en"; nextPar
           consentRecorded={s?.consent === true}
           academyEmail={user.email}
           request={request}
-          goldResetHref={isGoldResetPath(next) ? next : GOLD_RESET_PATH}
-          forGoldReset={isGoldResetPath(next)}
           mailerCanSend={accmConfirmMailCanSend()}
           lang={lang}
         />

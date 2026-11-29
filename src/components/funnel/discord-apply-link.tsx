@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { DISCORD_INVITE_URL } from "@/config/journey";
 import { gfxEvent } from "@/lib/analytics/events";
 
-/** The only outbound Discord invite helper on the site (/accm and the member-home Signals card on /training). Hidden when the invite is null. /broker already dropped Discord. */
+/** The only outbound Discord invite helper on the site (pre-verify muted links on /, /accm, /system/join, /locked; the Linked Signals card on /training). Hidden when the invite is null. /broker already dropped Discord. */
 /** `lang="en"` on /en pages: English screen-reader hint. */
 export function DiscordApplyLink({
   page,
@@ -12,7 +12,7 @@ export function DiscordApplyLink({
   lang = "tl",
   testId,
 }: {
-  page: "accm" | "broker" | "training";
+  page: "accm" | "broker" | "training" | "home" | "join" | "locked";
   className?: string;
   children: ReactNode;
   lang?: "tl" | "en";

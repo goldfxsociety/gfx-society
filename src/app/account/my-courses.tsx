@@ -5,14 +5,13 @@ import { formatPht } from "@/lib/training/time";
 import { GraceBanner } from "@/components/training/grace-banner";
 import { Chip } from "@/components/training/chip";
 
-/** Payment status surface (no email updates yet). Linked members, consented Explorers (Gold Reset) and S8 owners. */
+/** Payment status surface (no email updates yet). Linked members and S8 owners (ACCM-first gate: no Explorer rows). */
 export async function MyCourses() {
   const { membership, views } = await getAllCourseViews();
   const grace = membership === "grace";
   const rows = views.filter((v) => ["free_new", "free_progress", "free_done", "pending", "rejected", "owned"].includes(v.state));
   // S8 = A: a removed member with no bought course sees nothing here; with one, only the owned rows.
-  // Sprint 3: a consented Explorer also sees Gold Reset here as a free course (not as a member perk), so the
-  // "bought courses stay open" note is only for someone who actually owns a course.
+  // ACCM-first gate: the DB no longer answers "free" to an Explorer, so a non-member only ever sees owned rows here.
   if (membership === "none" && rows.length === 0) return null;
   const removed = membership === "none" && rows.some((v) => v.state === "owned");
   return (
@@ -45,7 +44,7 @@ export async function MyCourses() {
                 ) : v.state === "owned" ? (
                   <Chip tone="green">Unlocked</Chip>
                 ) : (
-                  <Chip tone="gold">Free</Chip>
+                  <Chip tone="gold">Bukas</Chip>
                 )}
               </div>
               {v.pay.payment_code && v.state !== "owned" && !v.state.startsWith("free") && (

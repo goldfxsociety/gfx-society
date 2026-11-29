@@ -40,8 +40,9 @@ export function IbDisclosureFull() {
         {NEUTRAL_LICENSING_TEXT}
       </p>
       <p>
-        <strong>5. Your choice.</strong> You never need a broker account or our
-        links to use GFX education. The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link.
+        <strong>5. Your choice.</strong> GFX Academy, Gold Reset, and the Trading System are for members registered
+        with ACCM through our link. You are never required to deposit to be a member. The Universe Unlimited Discord is a
+        partner community for those members.
       </p>
       <p>
         <strong>6. Data.</strong> We do not give your personal data to brokers

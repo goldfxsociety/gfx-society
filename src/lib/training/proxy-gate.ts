@@ -2,22 +2,23 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Membership } from "@/lib/members/membership";
 import { MEMBERS_HOME, joinPath } from "@/lib/members/routes";
-import { courseRouteAccess, isExplorerCourse, trainingRouteAccess } from "@/lib/members/tier";
+import { academyRouteAccess, courseRouteAccess, isLockedPath, lockedRewritePath, trainingRouteAccess } from "@/lib/members/tier";
 
 /**
  * HTTP-level gate for slice 2 (QA #55 P3): real 307s for members-only paths and a real 404 for
  * /admin/payments, decided before any streaming (app/loading.tsx makes page-level redirects a 200).
- * Sprint 3+: /training and Gold Reset lessons/capstone are also open to confirmed Explorers (rules: src/lib/members/tier.ts).
+ * ACCM-first gate (accm-first-gate-spec.md v2 §1): every locked route (Academy, Gold Starter PH/EN, /start, /diagnostic*,
+ * /learning, /dashboard*, /training, /courses/<slug>/*) is Linked-only. Non-Linked visitors (guest, Explorer, pending
+ * request) get a REWRITE to /locked?next=<path> (URL kept, noindex), the same card for all three.
  * Pages and the DB (RLS, my_membership, is_admin) still enforce the same rules.
  */
-const MEMBERS_ONLY = [/^\/training\/?$/, /^\/courses\/[^/]+\/[^/]+\/?$/];
 
 export async function trainingGate(request: NextRequest, response: NextResponse): Promise<NextResponse | null> {
   if (request.method !== "GET" && request.method !== "HEAD") return null; // HEAD = GET (QA #57 P3)
   const path = request.nextUrl.pathname;
   const legacyHome = path === "/system/members" || path === "/system/members/";
   const admin = path === "/admin/payments" || path.startsWith("/admin/payments/");
-  const members = MEMBERS_ONLY.some((r) => r.test(path));
+  const members = isLockedPath(path);
   if (!legacyHome && !admin && !members) return null;
 
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
@@ -38,38 +39,29 @@ export async function trainingGate(request: NextRequest, response: NextResponse)
     const { data: isAdmin, error } = await supabase.rpc("is_admin");
     return !error && isAdmin === true ? null : go("", 404);
   }
-  if (!loggedIn) return go(`/login?next=${encodeURIComponent(legacyHome ? MEMBERS_HOME : path)}`);
+  const locked = () => {
+    const res = NextResponse.rewrite(new URL(lockedRewritePath(path), request.url));
+    res.headers.set("X-Robots-Tag", "noindex");
+    response.cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
+  };
+  if (!loggedIn) return legacyHome ? go(`/login?next=${encodeURIComponent(MEMBERS_HOME)}`) : locked();
   // Any logged-in session (Academy password /login included); the DB decides membership.
   const { data: ms, error } = await supabase.rpc("my_membership");
   const membership: Membership = !error && (ms === "active" || ms === "grace") ? ms : "none";
-  const member = membership !== "none";
-  if (legacyHome) return go(member ? MEMBERS_HOME : joinPath(null));
-  if (member) return null;
+  if (legacyHome) return go(membership !== "none" ? MEMBERS_HOME : joinPath(null));
 
-  // Sprint 3 (explorer-linked-tiers-spec §2.1): /training is the home for confirmed Explorers too.
-  if (path !== "/training" && path !== "/training/") {
-    const m = path.match(/^\/courses\/([^/]+)\/([^/]+)\/?$/);
-    const slug = m ? decodeURIComponent(m[1]) : "";
-    const sub = m ? decodeURIComponent(m[2]) : "";
-    // Gold Reset lessons + capstone: free for a confirmed Explorer (no ACCM link / join-v2 consent required).
-    if (isExplorerCourse(slug) && sub !== "pay" && sub !== "placement") {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      const confirmed = Boolean(user?.email && user.email_confirmed_at);
-      if (courseRouteAccess({ loggedIn, membership, confirmed }, slug, sub) === "allow") return null;
-    }
-    // S8 = A: a removed member keeps lessons + capstone of a bought course (not /pay or /placement).
-    if (m && sub !== "pay" && sub !== "placement") {
-      const { data: info } = await supabase.rpc("my_payment_info", { p_course_slug: slug });
+  const course = path.match(/^\/courses\/([^/]+)(?:\/([^/]+))?\/?$/);
+  if (course) {
+    if (courseRouteAccess({ membership }) === "allow") return null;
+    // S8 = A: a removed member keeps the course page, lessons + capstone of a bought course (not /pay or /placement).
+    const sub = course[2] ? decodeURIComponent(course[2]) : "";
+    if (sub !== "pay" && sub !== "placement") {
+      const { data: info } = await supabase.rpc("my_payment_info", { p_course_slug: decodeURIComponent(course[1]) });
       if ((info as { state?: string } | null)?.state === "approved") return null;
     }
-    // Journey 1 (spec §4.1): keep the deep link through /system/join so verify / consent lands back here.
-    return go(joinPath(path));
+    return locked();
   }
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const confirmed = Boolean(user?.email && user.email_confirmed_at);
-  return trainingRouteAccess({ loggedIn, confirmed, membership }) === "allow" ? null : go(joinPath(null));
+  if (path === "/training" || path === "/training/") return trainingRouteAccess({ membership }) === "allow" ? null : locked();
+  return academyRouteAccess({ membership }) === "allow" ? null : locked();
 }
