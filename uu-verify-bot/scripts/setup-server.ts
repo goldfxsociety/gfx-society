@@ -2,7 +2,7 @@
  * Universe Unlimited server setup. Creates the spec roles and channels with locked permissions, keeps Discord's
  * default categories/channels and the bot's managed role ('UU Bot') in place but denies View on the defaults,
  * gives Coach to both Coach Mike accounts and Admin / Mod to Ben, then writes:
- *   setup.out.json     role/channel ids (git-ignored)
+ *   setup.out.json     role/channel ids and a warnings array (git-ignored)
  *   seed.generated.sql D1 seed for the two launch lines (git-ignored)
  *
  * Modes

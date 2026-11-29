@@ -141,6 +141,7 @@ What setup does:
   bot copy beside it and will not delete the existing message.
 - **Idempotence:** setup matches existing categories/channels by name, or by id from `setup.out.json` if a hidden one is not
   visible in the guild listing. `setup.out.json` is written as each role/channel is created, so a partial apply can be resumed.
+  It includes a `warnings` array (empty when none) with plan warnings (for example a leftover `Line: GFX`) and apply-time notes.
   If a sibling category already exists but a hidden one is missing from the listing and has no saved id, setup refuses to
   create it (creating it would duplicate the hidden category).
 - **Role order:** after creating roles, setup warns if `UU Bot` sits below any role the bot assigns. It never reorders.

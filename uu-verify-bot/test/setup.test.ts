@@ -22,6 +22,7 @@ import {
   type SetupApi,
   type SetupIds,
   type SetupMessage,
+  type SetupResult,
 } from "../src/setup";
 
 const ids: SetupIds = {
@@ -884,20 +885,84 @@ describe("gfx line role matching", () => {
     expect(b.roles.find((r) => r.name === gfx)).toEqual({ name: gfx, action: "exists", id: gfxId });
   });
 
-  it("executePlan reuses a legacy 'Line: GFX' and does not create 'Line: Ben'", async () => {
-    const plan = planSetup(withRoles({ id: gfxId, name: legacy, position: 5 }), ids);
-    const created: string[] = [];
-    const res = await executePlan(plan, ids, {
+  function applyApi(roles: GuildRole[], created: string[] = []): SetupApi {
+    return {
       createRole: async (name) => (created.push(name), { id: `NEW_${name}` }),
       createChannel: async (b) => ({ id: `NEW_${b.name}` }),
       putOverwrite: async () => undefined,
       addMemberRole: async () => true,
-      listRoles: async () => withRoles({ id: gfxId, name: legacy, position: 5 }).roles,
+      listRoles: async () => roles,
       listMessages: async () => [],
       createMessage: async () => ({ id: "RISK_LINE_MSG" }),
-    });
+    };
+  }
+
+  it("executePlan reuses a legacy 'Line: GFX' and does not create 'Line: Ben'", async () => {
+    const plan = planSetup(withRoles({ id: gfxId, name: legacy, position: 5 }), ids);
+    const created: string[] = [];
+    const progress: SetupResult[] = [];
+    const res = await executePlan(plan, ids, applyApi(withRoles({ id: gfxId, name: legacy, position: 5 }).roles, created), undefined, (partial) =>
+      progress.push({ ...partial, warnings: [...partial.warnings] }),
+    );
     expect(created).not.toContain(gfx);
     expect(created).not.toContain(legacy);
     expect(res.roleIds[gfx]).toBe(gfxId);
+    expect(res.warnings.some((w) => w.includes("legacy name") && w.includes(legacy) && w.includes("not renaming"))).toBe(true);
+    expect(progress[0]?.warnings.some((w) => w.includes("legacy name") && w.includes(legacy))).toBe(true);
+    const written = JSON.parse(JSON.stringify(res)) as SetupResult;
+    expect(Array.isArray(written.warnings)).toBe(true);
+    expect(written.warnings.some((w) => w.includes("legacy name") && w.includes(legacy))).toBe(true);
+  });
+
+  it("executePlan persists the leftover-role warning when both 'Line: Ben' and 'Line: GFX' exist", async () => {
+    const roles = withRoles({ id: gfxId, name: gfx, position: 5 }, { id: otherId, name: legacy, position: 6 }).roles;
+    const plan = planSetup({ roles, channels: knownGuildState(ids.guildId, ids.botUserId).channels }, ids);
+    const res = await executePlan(plan, ids, applyApi(roles));
+    expect(res.warnings.some((w) => w.startsWith("WARNING:") && w.includes(gfx) && w.includes(legacy) && w.includes("extra role"))).toBe(true);
+  });
+
+  it("executePlan writes an empty warnings array when the plan and apply have none", async () => {
+    const fresh = planSetup(knownGuildState(ids.guildId, ids.botUserId), ids);
+    let n = 0;
+    const roles: GuildRole[] = [
+      ...knownGuildState(ids.guildId, ids.botUserId).roles.map((r) => (r.name === "UU Bot" ? { ...r, position: 20 } : r)),
+      ...BASE_ROLES.map((name) => ({ id: String(900000000000000000n + BigInt(++n)), name, position: n })),
+    ];
+    const channels = [
+      ...knownGuildState(ids.guildId, ids.botUserId).channels,
+      ...fresh.categories.map((c) => ({ id: String(910000000000000000n + BigInt(++n)), name: c.name, type: ChannelType.CATEGORY })),
+      ...fresh.channels.map((c) => ({ id: String(920000000000000000n + BigInt(++n)), name: c.name, type: c.type })),
+    ];
+    const plan = planSetup({ roles, channels }, ids);
+    expect(plan.warnings).toEqual([]);
+    const res = await executePlan(plan, ids, applyApi(roles));
+    expect(res.warnings).toEqual([]);
+    expect((JSON.parse(JSON.stringify(res)) as SetupResult).warnings).toEqual([]);
+  });
+
+  it("executePlan does not duplicate a role-order warning already present on the plan", async () => {
+    const roles: GuildRole[] = [
+      { id: ids.guildId, name: "@everyone", position: 0 },
+      { id: "BOT_MANAGED_ROLE", name: "UU Bot", position: 1, managed: true, tags: { bot_id: ids.botUserId } },
+      { id: gfxId, name: gfx, position: 5 },
+      { id: "VIP_ROLE", name: "VIP", position: 6 },
+    ];
+    const plan = planSetup({ roles, channels: knownGuildState(ids.guildId, ids.botUserId).channels }, ids);
+    expect(plan.warnings.filter((w) => w.includes("'UU Bot' sits below"))).toHaveLength(1);
+    const res = await executePlan(plan, ids, applyApi(roles));
+    expect(res.warnings.filter((w) => w.includes("'UU Bot' sits below"))).toHaveLength(1);
+  });
+
+  it("executePlan replaces a stale plan role-order warning after apply", async () => {
+    const planned: GuildRole[] = [
+      { id: ids.guildId, name: "@everyone", position: 0 },
+      { id: "BOT_MANAGED_ROLE", name: "UU Bot", position: 1, managed: true, tags: { bot_id: ids.botUserId } },
+      { id: "VIP_ROLE", name: "VIP", position: 6 },
+    ];
+    const after: GuildRole[] = planned.map((r) => (r.name === "UU Bot" ? { ...r, position: 20 } : r));
+    const plan = planSetup({ roles: planned, channels: knownGuildState(ids.guildId, ids.botUserId).channels }, ids);
+    expect(plan.warnings.some((w) => w.includes("'UU Bot' sits below"))).toBe(true);
+    const res = await executePlan(plan, ids, applyApi(after));
+    expect(res.warnings.some((w) => w.includes("'UU Bot' sits below"))).toBe(false);
   });
 });

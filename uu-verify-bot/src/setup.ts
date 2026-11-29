@@ -286,6 +286,11 @@ export function roleOrderWarnings(roles: GuildRole[], botUserId: string): string
   ];
 }
 
+/** Role-order notes are planned from the current listing, then recomputed after apply. */
+function isPlanRoleOrderWarning(w: string): boolean {
+  return w.startsWith("WARNING: the bot's managed role (") || w.includes("sits below role(s) the bot must assign:");
+}
+
 export function planSetup(state: GuildState, ids: SetupIds, known?: PriorSetupIds): Plan {
   const roleByName = new Map(state.roles.map((r) => [r.name, r]));
   const roleById = new Map(state.roles.map((r) => [r.id, r]));
@@ -479,6 +484,7 @@ export interface SetupResult {
   roleIds: Record<string, string>;
   channelIds: Record<string, string>;
   categoryIds: Record<string, string>;
+  /** Plan warnings plus apply-time notes. Empty when there are none. Written to setup.out.json. */
   warnings: string[];
 }
 
@@ -550,7 +556,9 @@ export async function executePlan(
   const roleIds: Record<string, string> = {};
   const categoryIds: Record<string, string> = {};
   const channelIds: Record<string, string> = {};
-  const warnings: string[] = [];
+  // Carry plan warnings (legacy names, leftover extras, hidden-id reuse) into setup.out.json.
+  // Role-order warnings are recomputed after the roles exist (see below).
+  const warnings: string[] = plan.warnings.filter((w) => !isPlanRoleOrderWarning(w));
   const emit = () => onProgress?.({ roleIds: { ...roleIds }, channelIds: { ...channelIds }, categoryIds: { ...categoryIds }, warnings: [...warnings] });
   for (const r of plan.roles) {
     roleIds[r.name] = r.id ?? (await api.createRole(r.name)).id;
@@ -589,7 +597,6 @@ export async function executePlan(
     await applyOverwrites(api, l.id, resolveOverwrites(l.access, roleIds, ids), warnings, out);
     out(`locked existing ${l.type === ChannelType.CATEGORY ? "category" : "channel"} ${l.name} (View denied for @everyone, Unverified; not deleted)`);
   }
-  // Role-order warnings are recomputed after the roles exist (see below).
   for (const m of plan.memberRoles) {
     const ok = await api.addMemberRole(m.userId, roleIds[m.role]!);
     if (!ok) warnings.push(`WARNING: user ${m.userId} is not in the server yet; give them '${m.role}' after they join.`);
