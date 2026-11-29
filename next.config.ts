@@ -45,7 +45,8 @@ const SHORT_LINKS: { source: string; destination: string }[] = [
   {
     source: "/tt",
     destination:
-      "/academy/gold-starter?utm_source=tiktok&utm_medium=bio&utm_campaign=gold_pilot_2026q4&utm_content=tt_bio",
+      // ACCM-first gate (Design, PR85): land on the gate home; same UTMs as before.
+      "/?utm_source=tiktok&utm_medium=bio&utm_campaign=gold_pilot_2026q4&utm_content=tt_bio",
   },
 ];
 

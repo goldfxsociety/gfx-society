@@ -8,7 +8,7 @@ import { ContentDisclaimerFooter } from "@/components/training/content-disclaime
 import { CapstoneChecklist } from "./capstone-checklist";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
+import { JOIN_SYSTEM_CTA, OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
 import { lockedRewritePath } from "@/lib/members/tier";
 
 export const metadata: Metadata = { title: "Capstone | GFX", robots: { index: false, follow: false } };
@@ -42,9 +42,10 @@ export default async function CapstonePage({ params }: { params: Promise<{ slug:
       ) : (
         <p className="text-sm text-muted-foreground">Inihahanda pa ang capstone. Balikan mo ito mamaya.</p>
       )}
-      {/* Course end (lesson-end-buttons spec): the page's only gold button. */}
-      <Link href="/system/join" className={cn(buttonVariants({ variant: "default" }), "min-h-11 w-full")} data-testid="capstone-join">
-        {JOIN_SYSTEM_CTA}
+      {/* Course end (lesson-end-buttons spec): the page's only gold button. Linked -> member home (Design, PR85);
+          a delisted S8 owner (membership none) keeps the join door. */}
+      <Link href={membership === "none" ? "/system/join" : OPEN_SYSTEM_HREF} className={cn(buttonVariants({ variant: "default" }), "min-h-11 w-full")} data-testid="capstone-join">
+        {membership === "none" ? JOIN_SYSTEM_CTA : OPEN_SYSTEM_CTA}
       </Link>
       <ContentDisclaimerFooter disclaimer={cap?.disclaimer} />
     </div>

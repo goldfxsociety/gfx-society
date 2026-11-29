@@ -19,7 +19,7 @@ export type GoTarget = {
   medium: string;
   campaign: string;
   content: string;
-  /** Internal landing path with UTMs applied. */
+  /** Internal landing path with UTMs applied. ACCM-first gate (Design, PR85): the gate home "/", not /academy. */
   href: string;
 };
 
@@ -47,7 +47,7 @@ export function resolveGoCode(raw: string): GoTarget | null {
     utm_campaign: DEFAULT_CAMPAIGN,
     utm_content: code,
   });
-  return { code, source, medium, campaign: DEFAULT_CAMPAIGN, content: code, href: `/academy?${qs}` };
+  return { code, source, medium, campaign: DEFAULT_CAMPAIGN, content: code, href: `/?${qs}` };
 }
 
 /**

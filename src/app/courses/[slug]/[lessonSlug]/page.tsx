@@ -8,7 +8,7 @@ import { findCatalog, getCourseView } from "@/lib/training/courses";
 import { getMembership } from "@/lib/training/gate";
 import { Chip } from "@/components/training/chip";
 import { MembersFooter } from "@/components/training/members-footer";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
+import { JOIN_SYSTEM_CTA, OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
 import { lockedRewritePath } from "@/lib/members/tier";
 import { LessonInteractive } from "./lesson-interactive";
 
@@ -127,9 +127,10 @@ export default async function LessonPage({ params }: { params: Promise<{ slug: s
         </>
       ) : slug === "gold-reset" ? (
         <>
-          {/* Last Gold Reset lesson: gold Join the Trading System; Back to Gold Reset becomes a muted link. */}
-          <Link href="/system/join" className={gold} data-testid="lesson-join">
-            {JOIN_SYSTEM_CTA}
+          {/* Last Gold Reset lesson: gold CTA; Back to Gold Reset becomes a muted link. Linked -> member home (Design,
+              PR85); a delisted S8 owner (membership none) keeps the join door. */}
+          <Link href={membership === "none" ? "/system/join" : OPEN_SYSTEM_HREF} className={gold} data-testid="lesson-join">
+            {membership === "none" ? JOIN_SYSTEM_CTA : OPEN_SYSTEM_CTA}
           </Link>
           <Link href={`/courses/${slug}`} className="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline">
             Back to Gold Reset

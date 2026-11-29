@@ -2,7 +2,9 @@
 
 **Taglish summary:** Kinokolekta lang namin ang pangalan, email, trading experience level mo, at basic usage data ng site para maibigay ang Academy at education emails. Hindi namin ibinebenta o shine-share ang data mo sa brokers unless pumayag ka. Pwede mong i-access, itama, o ipa-delete ang data mo anytime — email lang sa goldfx.society@gmail.com, o i-delete mo mismo ang account mo sa Account settings. Kung sasali ka sa Universe Unlimited Discord, a partner community for members who registered with ACCM through our link, gamitin ang invite sa site at i-complete ang verification sa server (#verify). Walang site join form. Kung mag-a-apply ka for deposit verification para sa members-only channels, ang deposit screenshot mo ay para lang sa verification, binubura ito ng bot, at isang decision log lang ang tinatago namin.
 
-Last updated: 22 Nov 2026 · Version: 1.4.1
+Last updated: 30 Nov 2026 · Version: 1.4.2
+
+**What changed in v1.4.2 (30 Nov 2026):** the GFX Academy (lessons, Gold Reset and your progress pages) is now for members registered with ACCM through our link. You open it by verifying your membership (section 2, "Members area verification"). Your saved progress is kept. We collect no new data and have not added new retention rules. Walang nagbago sa ibang paggamit namin ng data mo.
 
 **What changed in v1.4.1 (22 Nov 2026):** Universe Unlimited Discord is named as a partner community the site may link to; GFX does not operate that server (section 1, "Who we are"). The Taglish summary and section 2 now point to the invite and to verification in the server (#verify); there is no site join form. We have not added new retention rules. Walang nagbago sa ibang paggamit namin ng data mo.
 

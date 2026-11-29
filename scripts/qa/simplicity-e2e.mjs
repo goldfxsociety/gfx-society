@@ -19,6 +19,7 @@ const IB = "Partner broker ng GFX ang ACCM.";
 const IB_EN = "ACCM is GFX's partner broker.";
 const LONG = "GFX Society provides trading education only — not financial advice.";
 const JOIN = "Join the Trading System";
+const OPEN = "Buksan ang Trading System →"; // PR85: Linked-only spots
 // ACCM-first gate (accm-first-gate-spec.md v2): locked routes serve the G card (URL kept); home + G gold -> /accm.
 const LOCK_GOLD = "May ACCM account ka na ba?", LOCK_GOLD_EN = "Do you have an ACCM account?";
 const LOCK_H1 = "Para sa members ang lessons na ito", LOCK_H1_EN = "These lessons are for members";
@@ -86,7 +87,7 @@ const open = async (path, width, scn, { noJs = false } = {}) => {
   for (const c of await ctx.cookies()) await ctx.deleteCookie(c);
   if (scn) await ctx.setCookie(sessionCookie(scn));
   const page = await ctx.newPage();
-  if (noJs) await page.setJavaScriptEnabled(false); // /go/<code> client-redirects to /academy after 1.5 s
+  if (noJs) await page.setJavaScriptEnabled(false); // /go/<code> client-redirects to the gate home (/) after 1.5 s (PR85)
   await page.setViewport({ width, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.goto(BASE + path, { waitUntil: "networkidle0" });
   return page;
@@ -346,22 +347,23 @@ try {
     }
     // P3-6: members-only hint before the join click.
     // ACCM-first gate: home has no Join any more; /start is locked; gold-starter is Linked only.
-    for (const [path, scn] of [["/community", null], ["/academy/gold-starter", "member"]]) {
+    // PR85 (Design): gold-starter is Linked only, so its link is "Buksan ang Trading System →" to /training.
+    for (const [path, scn, label, href] of [["/community", null, JOIN, "/system/join"], ["/academy/gold-starter", "member", OPEN, "/training"]]) {
       p = await open(path, width, scn);
-      x = await p.evaluate((h, J) => {
+      x = await p.evaluate((h, J, H) => {
         const hint = [...document.querySelectorAll("main p")].find((e) => e.textContent.trim() === h);
-        const join = [...document.querySelectorAll("main a")].find((a) => a.textContent.trim().startsWith(J) && a.getAttribute("href") === "/system/join");
+        const join = [...document.querySelectorAll("main a")].find((a) => a.textContent.trim().startsWith(J) && a.getAttribute("href") === H);
         return { hint: Boolean(hint && hint.getBoundingClientRect().height > 0), count: document.querySelector("main").innerText.split(h).length - 1,
           size: hint ? parseFloat(getComputedStyle(hint).fontSize) : 0, before: Boolean(hint && join && (hint.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING || (Math.abs(hint.getBoundingClientRect().top - join.getBoundingClientRect().bottom) <= 100 && hint.getBoundingClientRect().bottom <= window.innerHeight))) };
-      }, MEMBERS_ONLY, JOIN);
-      check(x.hint && x.count === 1 && x.size <= 12.5 && x.before, `${width} ${path}: one small "${MEMBERS_ONLY}" at the Join link (before it, or in the Home CTA group on the first screen)`, JSON.stringify(x));
+      }, MEMBERS_ONLY, label, href);
+      check(x.hint && x.count === 1 && x.size <= 12.5 && x.before, `${width} ${path}: one small "${MEMBERS_ONLY}" at the ${label} link (before it, or in the Home CTA group on the first screen)`, JSON.stringify(x));
       await p.close();
     }
     // Gold-starter: Design-approved next-step copy, then Join the Trading System first, ACCM steps second, one gold.
     p = await open("/academy/gold-starter", width, "member");
     x = await p.evaluate(() => { const s = document.querySelector('[data-testid="gold-starter-next"]'); const links = [...s.querySelectorAll("a")].map((a) => [a.textContent.trim(), a.getAttribute("href"), getComputedStyle(a).backgroundColor]); return { links, discord: /discord|partner community/i.test(s.innerText), copy: s.querySelector('[data-testid="gold-starter-next-copy"]')?.innerText.trim(), old: /Para sa later/.test(s.innerText) }; });
     check(x.copy === "Kapag ready ka na, puwede kang mag-join sa Trading System. Sa ngayon, focus muna sa Starter Kit at Lesson 1." && !x.old, `${width} /academy/gold-starter: Design-approved next-step copy`, JSON.stringify({ copy: x.copy, old: x.old }));
-    check(x.links[0]?.[0] === JOIN && x.links[0][1] === "/system/join" && x.links[0][2] !== "rgb(212, 160, 23)" && x.links[1]?.[0].startsWith("Tingnan ang steps") && !x.discord, `${width} /academy/gold-starter: Join first, steps second, no Discord`, JSON.stringify(x));
+    check(x.links[0]?.[0] === OPEN && x.links[0][1] === "/training" && x.links[0][2] !== "rgb(212, 160, 23)" && x.links[1]?.[0].startsWith("Tingnan ang steps") && !x.discord, `${width} /academy/gold-starter: Open the Trading System first, steps second, no Discord`, JSON.stringify(x));
     if (OUT) await (await p.$('[data-testid="gold-starter-next"]')).screenshot({ path: `${OUT}/${width}-gold-starter-para-sa-later.png` });
     await p.close();
   }
@@ -384,6 +386,22 @@ try {
     check(nsc.length === 1 && nsc[0].data?.location === "go", '/go Join click: next_step_click {location: "go"} queued', JSON.stringify(ev));
     check(nsc.length === 1 && !/@|example\.test|\d{7,}/.test(JSON.stringify(nsc[0].data)), "/go next_step_click props carry no PII", JSON.stringify(nsc[0]?.data));
     check(p.url().includes("/go/ig_bio"), "/go: test stayed on the page (redirect neutralised)", p.url());
+    await p.close();
+  }
+  // PR85 (Design): /tt and /go/<code> land on the gate home with the same UTMs, and first-touch capture still runs there.
+  {
+    const r = await fetch(`${BASE}/tt`, { redirect: "manual" });
+    const loc = r.headers.get("location") ?? "";
+    check(r.status === 307 && /^(https?:\/\/[^/]+)?\/\?utm_source=tiktok&utm_medium=bio&utm_campaign=gold_pilot_2026q4&utm_content=tt_bio$/.test(loc), "/tt: 307 to /?utm_source=tiktok… (same UTMs)", `${r.status} ${loc}`);
+    const p = await ctx.newPage();
+    await p.setViewport({ width: 360, height: 800, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await p.goto(`${BASE}/go/ig_bio`, { waitUntil: "networkidle0" });
+    await p.waitForFunction(() => location.pathname === "/", { timeout: 8000 }).catch(() => {});
+    const u = new URL(p.url());
+    await new Promise((res) => setTimeout(res, 300));
+    const ft = await p.evaluate(() => sessionStorage.getItem("gfx_first_touch_utm"));
+    check(u.pathname === "/" && u.searchParams.get("utm_source") === "instagram" && u.searchParams.get("utm_content") === "ig_bio", "/go/ig_bio: redirects to / with its UTMs", p.url());
+    check(Boolean(ft) && /instagram/.test(ft) && /ig_bio/.test(ft), "/go/ig_bio -> /: first-touch UTMs stored (gfx_first_touch_utm)", String(ft));
     await p.close();
   }
   // /en/system/join logged in: no_match -> Having trouble? -> J4 EN caption; same actions as PH.

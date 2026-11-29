@@ -9,12 +9,12 @@
  * Different-ACCM-email confirmation mailer switch (app side). LIVE (true) since the go-live PR (11 Nov 2026).
  * While true: the ACCM email field shows, the request action mails the link only through the server path
  * (src/lib/members/accm-confirm-send.ts, Gmail SMTP, token issued by the service-role RPC), the
- * /system/join/confirm page offers the POST confirm button, and /privacy shows Privacy v1.6 (privacy-notice-v1.6.md;
- * v1.5 = privacy-notice-v1.5.md, kept as history).
+ * /system/join/confirm page offers the POST confirm button, and /privacy shows the live notice from
+ * privacy-notice-v1.6.md (now Version 1.8, 30 Nov 2026; v1.5 = privacy-notice-v1.5.md, kept as history).
  * Missing GFX_SMTP_* env still fails closed with the neutral error, before any token is issued.
  * If false (rollback): the field is hidden, any value is ignored server-side, no SMTP env is read, no token is issued
- * and no mail is sent, the confirm page shows the neutral error, and /privacy falls back to Privacy v1.4
- * (privacy-notice.md, kept as history for exactly this).
+ * and no mail is sent, the confirm page shows the neutral error, and /privacy falls back to privacy-notice.md
+ * (now Version 1.4.2, the v1.4 rollback text plus the UU and Academy notes; kept for exactly this).
  *
  * Live also needs the DB switch private.app_settings 'accm_confirm_mail_live' = 'true' (migration
  * 20261111130000, prod version 20261111073716; while it is off the DB refuses ACCM emails and issues no tokens),

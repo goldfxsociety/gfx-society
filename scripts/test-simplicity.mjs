@@ -48,7 +48,7 @@ const { HOME_HERO } = await import("../src/content/home.ts");
 const { LOCKED_COPY } = await import("../src/content/locked.ts");
 const { BROKER_COPY, BROKER_COPY_EN } = await import("../src/content/broker-guide.ts");
 const { JOIN_COPY, JOIN_COPY_EN, SYSTEM_COPY, SYSTEM_UNDER_CTA_EN } = await import("../src/content/members-gate.ts");
-const { TRANSFER_COPY, TRANSFER_COPY_EN, REQUEST_COPY, REQUEST_COPY_EN, JOIN_SYSTEM_CTA } = await import("../src/content/access-request.ts");
+const { TRANSFER_COPY, TRANSFER_COPY_EN, REQUEST_COPY, REQUEST_COPY_EN, JOIN_SYSTEM_CTA, OPEN_SYSTEM_CTA, OPEN_SYSTEM_CTA_EN, OPEN_SYSTEM_HREF } = await import("../src/content/access-request.ts");
 const { ME } = await import("../src/config/members-home.ts");
 const { INCLUDED_NOTE, COMING_LATER_COURSE_NOTE, COURSES_LEDE } = await import("../src/config/training.ts");
 const { MEMBERS_ONLY_HINT, SYSTEM_ROWS_SUMMARY } = await import("../src/content/members-gate.ts");
@@ -86,7 +86,8 @@ await t("ACCM-first gate public golds: home + /locked -> /accm 'May ACCM account
   assert.ok(!/FIRST_LESSON_PATH|href="\/academy|href="\/start|Start Lesson 1/.test(home), "AC1: no /academy or Lesson 1 link on home");
   assert.match(read("src/app/locked/page.tsx"), /<Link href=\{en \? "\/en\/accm" : "\/accm"\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{c\.gold\}\s*<\/Link>\s*<AccmLines en=\{en\} \/>/);
   assert.equal(LOCKED_COPY.tl.gold, HOME_HERO.gold);
-  assert.match(read("src/components/academy/accm-bridge.tsx"), /<Link href="\/system\/join" className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{JOIN_SYSTEM_CTA\}/);
+  // /academy is Linked only: the bridge gold opens the member home (Design, PR85).
+  assert.match(read("src/components/academy/accm-bridge.tsx"), /<Link href=\{OPEN_SYSTEM_HREF\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{OPEN_SYSTEM_CTA\}/);
   assert.match(read("src/app/academy/page.tsx"), /variant: "outline" \}\), "h-12 w-full text-base"\)\}>\s*Start here →/);
   assert.match(read("src/app/start/page.tsx"), /variant: s\.n === 1 \? "default" : "outline"/);
   assert.match(read("src/app/community/page.tsx"), /<Link href="\/system\/join" className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{JOIN_SYSTEM_CTA\}/);
@@ -506,7 +507,7 @@ await t("/academy/gold-starter: next-step copy (Design PR71) is Join-first (outl
   const sec = gs.match(/data-testid="gold-starter-next">([\s\S]*?)<\/section>/)[1];
   assert.match(sec, /<p data-testid="gold-starter-next-copy">\s*Kapag ready ka na, puwede kang mag-join sa Trading System\. Sa ngayon, focus muna sa Starter Kit at Lesson 1\.\s*<\/p>/);
   assert.ok(!/Para sa later/.test(sec), "old 'Para sa later' copy gone");
-  const iJoin = sec.indexOf('href="/system/join"'), iSteps = sec.indexOf("Tingnan ang steps →");
+  const iJoin = sec.indexOf("href={OPEN_SYSTEM_HREF}"), iSteps = sec.indexOf("Tingnan ang steps →");
   assert.ok(iJoin > 0 && iSteps > iJoin, "Join before the steps link");
   assert.match(sec, /variant: "outline"/); assert.ok(!/variant: "default"/.test(sec), "not gold");
   assert.ok(!/partner community|Discord/i.test(sec), "not Discord-first");
@@ -572,7 +573,7 @@ await t("LessonNav: one mid-course label 'Next lesson →' (no 'Start {level} �
   const n = read("src/components/academy/lesson-nav.tsx");
   assert.ok(!/Start \{nextLevelTitle\}|Next module|partner community|guided training|sumali sa\s+Discord/.test(stripC(n)), "old labels / Discord-first copy gone");
   assert.equal(n.match(/<span className="text-base font-semibold">Next lesson →<\/span>/g)?.length, 2, "level-end + mid-level both 'Next lesson →'");
-  assert.match(n, /<NextStepLink\s+location="academy_complete"\s+href="\/system\/join"\s+className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{JOIN_SYSTEM_CTA\}\s*<\/NextStepLink>/);
+  assert.match(n, /<NextStepLink\s+location="academy_complete"\s+href=\{OPEN_SYSTEM_HREF\}\s+className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{OPEN_SYSTEM_CTA\}\s*<\/NextStepLink>/);
   assert.match(n, /\{MEMBERS_ONLY_HINT\}<\/p>\s*\{\/\*[^]*?\*\/\}\s*<NextStepLink\s+location="academy_complete"/, "hint before the Join");
   assert.ok(n.includes("{IB_DISCLOSURE_TEXT}"));
   // Each branch renders exactly one gold: level-end box (next) | Academy-complete box | mid-level link.
@@ -601,18 +602,18 @@ await t("Training lesson ends: 'Next lesson →' (no 'Next module →'); Gold Re
   assert.ok(!/Next module →|Go to capstone/.test(c));
   assert.match(c, /className=\{nextGold\} data-testid="lesson-next">\s*<span className="text-base font-semibold">Next lesson →<\/span>\s*<span className="text-sm opacity-80">\{next\.title\}<\/span>/);
   assert.match(c, /<Link href=\{`\/courses\/\$\{slug\}\/capstone`\} className=\{nextGold\} data-testid="lesson-next">\s*<span className="text-base font-semibold">Next lesson →<\/span>\s*<span className="text-sm opacity-80">Capstone<\/span>/);
-  assert.match(c, /<Link href="\/system\/join" className=\{gold\} data-testid="lesson-join">\s*\{JOIN_SYSTEM_CTA\}/);
+  assert.match(c, /<Link href=\{membership === "none" \? "\/system\/join" : OPEN_SYSTEM_HREF\} className=\{gold\} data-testid="lesson-join">\s*\{membership === "none" \? JOIN_SYSTEM_CTA : OPEN_SYSTEM_CTA\}/);
   assert.match(c, /className="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline">\s*Back to Gold Reset/);
   assert.match(c, /Next module \(pass the quiz first\)/, "locked state unchanged (outline, disabled)");
   const cap = read("src/app/courses/[slug]/capstone/page.tsx");
   assert.equal(golds(cap), 1);
-  assert.match(cap, /<Link href="\/system\/join" className=\{cn\(buttonVariants\(\{ variant: "default" \}\), "min-h-11 w-full"\)\} data-testid="capstone-join">\s*\{JOIN_SYSTEM_CTA\}/);
+  assert.match(cap, /<Link href=\{membership === "none" \? "\/system\/join" : OPEN_SYSTEM_HREF\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\), "min-h-11 w-full"\)\} data-testid="capstone-join">\s*\{membership === "none" \? JOIN_SYSTEM_CTA : OPEN_SYSTEM_CTA\}/);
   assert.match(cap, /<ContentDisclaimerFooter disclaimer=\{cap\?\.disclaimer\} \/>/, "risk/NFA via the content disclaimer (or MembersFooter), unchanged");
   assert.ok(!/IB_DISCLOSURE/.test(c + cap), "no IB line in the members area");
 });
 await t("QA P3-10: gold-starter Join and 'Tingnan ang steps' log distinct next_step_click locations", async () => {
   const gs = read("src/app/academy/gold-starter/page.tsx");
-  assert.match(gs, /<NextStepLink\s+location="gold_starter_join"\s+href="\/system\/join"/);
+  assert.match(gs, /<NextStepLink\s+location="gold_starter_join"\s+href=\{OPEN_SYSTEM_HREF\}/);
   assert.match(gs, /<NextStepLink location="gold_starter_steps" className="inline-flex min-h-11 items-center self-start font-medium underline">\s*Tingnan ang steps →/);
   assert.ok(!/location="gold_starter"/.test(gs));
   const nsl = read("src/components/funnel/next-step-link.tsx");
@@ -783,6 +784,21 @@ await t("ACCM-first gate guards (AC6, AC9-13): page backups, /locked noindex, si
   // AC13: education line once per gate page
   for (const f of ["src/app/page.tsx", "src/app/locked/page.tsx", "src/app/accm/accm-guide.tsx"])
     assert.equal(read(f).match(/(?:EDU_LINE(?:_EN)?|RISK_LINE)\}/g)?.length, 1, f);
+});
+
+await t("PR85 Design answers: /accm out of the sitemap (noindex); /tt + /go/<code> land on / with the same UTMs + first-touch capture; Linked label", async () => {
+  const sm = stripC(read("src/app/sitemap.ts"));
+  assert.ok(!/\/accm/.test(sm), "/accm + /en/accm not in the sitemap");
+  assert.match(read("src/app/accm/accm-guide.tsx"), /robots: \{ index: false, follow: true \}/);
+  const { resolveGoCode } = await import("../src/lib/links/go-codes.ts");
+  for (const [code, src, med] of [["ig_bio", "instagram", "bio"], ["fb261012_lotsize", "facebook", "organic_post"], ["ref_m0042", "referral", "member"], ["tt_bio", "tiktok", "bio"]]) {
+    const g = resolveGoCode(code);
+    assert.equal(g.href, `/?utm_source=${src}&utm_medium=${med}&utm_campaign=gold_pilot_2026q4&utm_content=${code}`, code);
+  }
+  assert.equal(resolveGoCode("nope"), null);
+  assert.match(read("next.config.ts"), /source: "\/tt",[\s\S]*?"\/\?utm_source=tiktok&utm_medium=bio&utm_campaign=gold_pilot_2026q4&utm_content=tt_bio"/);
+  assert.match(read("src/app/page.tsx"), /<FirstTouch \/>/, "home captures first-touch UTMs (was gold-starter)");
+  assert.equal(OPEN_SYSTEM_CTA, "Buksan ang Trading System →"); assert.equal(OPEN_SYSTEM_CTA_EN, "Open the Trading System →"); assert.equal(OPEN_SYSTEM_HREF, "/training");
 });
 
 console.log(`ALL PASS simplicity (${n})`);

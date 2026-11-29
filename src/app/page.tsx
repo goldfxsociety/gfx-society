@@ -9,6 +9,7 @@ import { getMembership } from "@/lib/members/membership";
 import { MEMBERS_HOME } from "@/lib/members/routes";
 import { HOME_HERO } from "@/content/home";
 import { AccmLines, MUTED_LINK, UuDiscordMutedLink } from "@/components/funnel/gate-lines";
+import { FirstTouch } from "@/components/funnel/first-touch";
 
 // ACCM-first gate (accm-first-gate-spec.md v2 §2 A). <title>/OG stay ACCM-free; the H1 is Ben's approved exception (D1).
 export const metadata: Metadata = { title: { absolute: "GFX Trading System — gold trading, step by step" } };
@@ -73,6 +74,8 @@ export default async function Home({
         </section>
       )}
 
+      {/* /tt and /go/<code> land here now (Design, PR85): keep first-touch UTM capture (sessionStorage only), as gold-starter did. */}
+      <FirstTouch />
       <footer className="flex flex-col gap-1" data-testid="home-footer">
         <p className="text-xs text-muted-foreground" data-testid="risk-line">{RISK_LINE}</p>
       </footer>

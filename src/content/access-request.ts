@@ -131,3 +131,7 @@ export const TRANSFER_COPY_EN = {
 
 /** /accm and /broker post-registration next step (spec §6). */
 export const JOIN_SYSTEM_CTA = "Join the Trading System";
+/** Linked members (Design, PR85): same spot, opens the member home instead of the join door. */
+export const OPEN_SYSTEM_CTA = "Buksan ang Trading System →";
+export const OPEN_SYSTEM_CTA_EN = "Open the Trading System →";
+export const OPEN_SYSTEM_HREF = "/training";

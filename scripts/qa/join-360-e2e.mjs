@@ -149,9 +149,15 @@ try {
     const tx = await text(p);
     check(r.gold.length <= 1 && !(await p.$('main input[type="checkbox"]')), "register: at most one gold, no checkbox", JSON.stringify(r.gold));
     check(tx.includes("bqqaoy") && tx.includes("Partner broker ng GFX ang ACCM.") && tx.includes("Walang minimum deposit para ma-verify sa GFX."), "register: code + IB + no-deposit lines visible");
-    const a = await p.$eval('a[href*="shareUserSetId=3a59d46d63f04393b"]', (a) => [a.target, a.rel, a.href]).catch(() => null);
-    if (a) check(a[0] === "_blank" && /sponsored/.test(a[1]) && /utm_medium=accm_page/.test(a[2]), "register: IB link new tab, rel sponsored, utm_medium=accm_page", JSON.stringify(a));
-    else check(r.gold.length === 0, "register: no ACCM URL in this build -> unavailable text, no gold");
+    // PR85 item 6: the register gold is the IB share link (config/partners.ts via accmHref("accm_page")), code chip above,
+    // IB + licensing lines right under it.
+    const a = await p.$eval('a[href*="shareUserSetId=3a59d46d63f04393b"]', (a) => ({ t: a.target, rel: a.rel, href: a.href, text: a.textContent.trim(), gold: getComputedStyle(a).backgroundColor,
+      next: a.closest("div, section")?.innerText ?? "" })).catch(() => null);
+    check(a && a.t === "_blank" && /sponsored/.test(a.rel) && /utm_medium=accm_page/.test(a.href) && a.href.startsWith("https://accm.global/account/register?shareUserSetId=3a59d46d63f04393b"),
+      "register: IB share link, new tab, rel sponsored, utm_medium=accm_page", JSON.stringify(a));
+    check(r.gold.length === 1 && r.gold[0].startsWith("Open cents account"), "register: the one gold is the share link", JSON.stringify(r.gold));
+    const order = tx.indexOf("bqqaoy") < tx.indexOf("Open cents account") && tx.indexOf("Open cents account") < tx.indexOf("Partner broker ng GFX ang ACCM.") && tx.indexOf("Partner broker ng GFX ang ACCM.") < tx.indexOf("Check the broker's licensing for your country");
+    check(order, "register: code, then gold, then IB line, then licensing line");
   }
   await p.close();
   p = await open("/accm?step=transfer");
@@ -277,9 +283,9 @@ try {
     await p.close();
     p = await open("/privacy", null);
     const pv = await text(p);
-    check(FLAG_ON ? pv.includes("Version: 1.7") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
+    check(FLAG_ON ? pv.includes("Version: 1.8") && pv.includes("What changed in v1.8 (30 Nov 2026)") && pv.includes("Different ACCM email") && pv.includes("sa bawat import (puwede anytime, kasama ang existing monthly refresh)") && !pv.includes("monthly update")
       : pv.includes("Version: 1.4") && !pv.includes("Different ACCM email"),
-      FLAG_ON ? "/privacy serves v1.7 (live, file privacy-notice-v1.6.md)" : "/privacy serves v1.4 (rollback)");
+      FLAG_ON ? "/privacy serves v1.8 (live, file privacy-notice-v1.6.md)" : "/privacy serves v1.4 (rollback)");
     await p.close();
   }
 

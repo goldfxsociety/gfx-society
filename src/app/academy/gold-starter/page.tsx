@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { FIRST_LESSON_PATH } from "@/config/academy";
 import { NextStepLink } from "@/components/funnel/next-step-link";
 import { IB_DISCLOSURE_TEXT } from "@/config/partners";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
+import { OPEN_SYSTEM_CTA, OPEN_SYSTEM_HREF } from "@/content/access-request";
 import { MEMBERS_ONLY_HINT } from "@/content/members-gate";
 import { FirstTouch } from "@/components/funnel/first-touch";
 import { SevenDayChecklist, type Day } from "@/components/funnel/seven-day-checklist";
@@ -275,12 +275,13 @@ export default async function GoldStarterPage() {
           Kapag ready ka na, puwede kang mag-join sa Trading System. Sa ngayon, focus muna sa Starter Kit at Lesson 1.
         </p>
         <p className="text-xs text-muted-foreground">{MEMBERS_ONLY_HINT}</p>
+        {/* Linked only page (ACCM-first gate): opens the member home (Design, PR85). */}
         <NextStepLink
           location="gold_starter_join"
-          href="/system/join"
+          href={OPEN_SYSTEM_HREF}
           className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full sm:w-auto")}
         >
-          {JOIN_SYSTEM_CTA}
+          {OPEN_SYSTEM_CTA}
         </NextStepLink>
         <NextStepLink location="gold_starter_steps" className="inline-flex min-h-11 items-center self-start font-medium underline">
           Tingnan ang steps →
