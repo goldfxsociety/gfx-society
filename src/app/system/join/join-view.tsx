@@ -9,9 +9,10 @@ import { JOIN_COPY, JOIN_COPY_EN, SYSTEM_COPY } from "@/content/members-gate";
 import { manilaDate } from "@/lib/members/access-request";
 import { accmConfirmMailCanSend } from "@/lib/members/accm-confirm-send";
 import { getMembership } from "@/lib/members/membership";
-import { MEMBERS_HOME, joinLoginPath, joinSignupPath, memberNext, type JoinBase } from "@/lib/members/routes";
+import { MEMBERS_HOME, joinLoginPath, joinSignupPath, linkedLanding, memberNext, type JoinBase } from "@/lib/members/routes";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { applyJoinConsent } from "@/lib/members/apply-join-consent";
 import { JoinForm, type JoinRequestView } from "./join-form";
 
 type JoinStateRpc = {
@@ -26,7 +27,7 @@ export async function JoinView({ lang, nextParam }: { lang: "tl" | "en"; nextPar
   const en = lang === "en";
   const C = en ? JOIN_COPY_EN : JOIN_COPY;
   const base: JoinBase = en ? "/en/system/join" : "/system/join";
-  const accm = en ? "/en/accm" : "/accm";
+  const accm = en ? "/en" : "/";
   const dest = memberNext(nextParam);
   const next = dest === MEMBERS_HOME ? "" : dest;
   const { loggedIn, membership } = await getMembership();
@@ -71,6 +72,8 @@ export async function JoinView({ lang, nextParam }: { lang: "tl" | "en"; nextPar
         </div>
       );
     } else {
+      const applied = await applyJoinConsent(supabase, user);
+      if (applied === "active") redirect(linkedLanding(next));
       const { data } = await supabase.rpc("my_join_state");
       const s = (data ?? null) as JoinStateRpc;
       const r = s?.request;
@@ -78,14 +81,18 @@ export async function JoinView({ lang, nextParam }: { lang: "tl" | "en"; nextPar
         r && (r.status === "pending" || r.status === "awaiting_email_confirm") && r.created_at
           ? { status: r.status, submitted: manilaDate(r.created_at), ibName: r.ib_name ?? null }
           : null;
+      // Consent already on file (or recorded from signup): skip the tick and show no-match / request UI.
+      const consentRecorded = s?.consent === true || applied === "no_match";
       body = (
         <JoinForm
           next={next}
-          consentRecorded={s?.consent === true}
+          consentRecorded={consentRecorded}
           academyEmail={user.email}
           request={request}
           mailerCanSend={accmConfirmMailCanSend()}
           lang={lang}
+          autoNoMatch={applied === "no_match"}
+          autoError={applied === "rate_limited" ? "rate_limited" : applied === "error" ? "error" : applied === "unverified_email" ? "unverified_email" : null}
         />
       );
     }

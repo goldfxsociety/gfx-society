@@ -81,7 +81,7 @@ async function layout(page, label, { gold = 1, risk = 1 } = {}) {
     const small = [];
     for (const el of main.querySelectorAll("a, button, input, select, textarea, summary")) {
       if (!vis(el) || el.type === "hidden") continue;
-      const target = el.type === "checkbox" ? el.closest("label") ?? el : el;
+      const target = el.type === "checkbox" || el.type === "radio" ? el.closest("label") ?? el : el;
       const h = target.getBoundingClientRect().height;
       if (h < 44 - 0.5) small.push(`${el.tagName}:${(el.textContent || el.name || el.type || "").trim().slice(0, 40)}:${Math.round(h)}`);
     }
@@ -133,41 +133,45 @@ try {
   }
   await p.close();
 
-  // ---- ACCM-first gate: /accm fork (AC3), register (AC4), transfer (AC5) ----
-  for (const [path, en] of [["/accm", false], ["/en/accm", true]]) {
-    p = await open(path);
-    const r = await layout(p, `${path} fork`, { risk: null });
-    check(r.gold[0] === (en ? "No — register" : "Wala pa — mag-register"), `${path} fork: one gold = register`, JSON.stringify(r.gold));
-    check(Boolean(await p.$(`a[href="${path}?step=register"]`)), `${path} fork: gold -> ?step=register`);
-    check(Boolean(await p.$(`a[href="${en ? "/en" : ""}/system/join?next=%2Facademy"]`)), `${path} fork: "Meron na" -> /system/join?next=/academy`);
-    check(!(await p.$('main a[href="/academy"], main a[href^="/academy/"]')), `${path} fork: no /academy link`);
-    const h1 = await p.$eval("h1", (h) => h.textContent);
-    check(!/ACCM/.test(h1) && !/ACCM/.test(await p.title()), `${path}: no ACCM in H1 / title`, h1);
-    await p.close();
+  // ---- Funnel simplify v3: /accm 308s to the landing; Register is a direct IB link; /accm/transfer is the transfer screen ----
+  for (const [path, dest] of [["/accm", "/"], ["/en/accm", "/en"], ["/accm?step=register", "/"], ["/accm?step=transfer", "/"]]) {
+    const res = await fetch(BASE + path, { redirect: "manual" });
+    const loc = res.headers.get("location") ?? "";
+    check(res.status === 308 && new URL(loc, BASE).pathname === dest, `${path}: 308 to ${dest}`, `${res.status} ${loc}`);
   }
-  p = await open("/accm?step=register");
+  p = await open("/");
   {
-    const r = await layout(p, "/accm register", { risk: 1, gold: null });
+    const r = await layout(p, "landing /", { risk: 1 });
     const tx = await text(p);
-    check(r.gold.length <= 1 && !(await p.$('main input[type="checkbox"]')), "register: at most one gold, no checkbox", JSON.stringify(r.gold));
-    check(tx.includes("bqqaoy") && tx.includes("Partner broker ng GFX ang ACCM.") && tx.includes("Walang minimum deposit para ma-verify sa GFX."), "register: code + IB + no-deposit lines visible");
-    // PR85 item 6: the register gold is the IB share link (config/partners.ts via accmHref("accm_page")), code chip above,
-    // IB + licensing lines right under it.
-    const a = await p.$eval('a[href*="shareUserSetId=3a59d46d63f04393b"]', (a) => ({ t: a.target, rel: a.rel, href: a.href, text: a.textContent.trim(), gold: getComputedStyle(a).backgroundColor,
-      next: a.closest("div, section")?.innerText ?? "" })).catch(() => null);
+    check(r.gold[0] === "Wala pa akong ACCM, mag-register", "landing: one gold = Register", JSON.stringify(r.gold));
+    check(tx.includes("May ACCM na ako, lipat sa GFX") && Boolean(await p.$('a[href="/accm/transfer"]')), "landing: outline Transfer -> /accm/transfer");
+    check(tx.includes("bqqaoy") && tx.includes("Partner broker ng GFX ang ACCM.") && tx.includes("Walang minimum deposit para ma-verify sa GFX."), "landing: code + IB + no-deposit lines visible");
+    check(tx.includes("Third-party tool") && tx.includes("Kasama lahat basta under GFX ka."), "landing: third-party label + included line");
+    check(tx.includes("Signals can be wrong. Max 1% risk per trade. Education lang, not financial advice."), "landing: merged risk line once");
+    check(!(await p.$('[data-testid="tikim-signal"]')), "landing: card 2 hidden (sample signal flag off)");
+    check(Boolean(await p.$('[data-testid="tikim-gold-reset"]')) && Boolean(await p.$('[data-testid="gold-quiz"]')), "landing: Gold Reset card + quiz below the CTAs");
+    const a = await p.$eval('a[href*="shareUserSetId=3a59d46d63f04393b"]', (a) => ({ t: a.target, rel: a.rel, href: a.href, text: a.textContent.trim() })).catch(() => null);
     check(a && a.t === "_blank" && /sponsored/.test(a.rel) && /utm_medium=accm_page/.test(a.href) && a.href.startsWith("https://accm.global/account/register?shareUserSetId=3a59d46d63f04393b"),
-      "register: IB share link, new tab, rel sponsored, utm_medium=accm_page", JSON.stringify(a));
-    check(r.gold.length === 1 && r.gold[0].startsWith("Open cents account"), "register: the one gold is the share link", JSON.stringify(r.gold));
-    const order = tx.indexOf("bqqaoy") < tx.indexOf("Open cents account") && tx.indexOf("Open cents account") < tx.indexOf("Partner broker ng GFX ang ACCM.") && tx.indexOf("Partner broker ng GFX ang ACCM.") < tx.indexOf("Check the broker's licensing for your country");
-    check(order, "register: code, then gold, then IB line, then licensing line");
+      "landing: IB share link, new tab, rel sponsored, utm_medium=accm_page", JSON.stringify(a));
+    check(!(await p.$('main a[href="/academy"], main a[href^="/academy/"], main a[href^="/courses/"]')), "landing: no /academy or /courses link");
+    const title = await p.title();
+    check(/ACCM/.test(await p.$eval("h1", (h) => h.textContent)) && !/ACCM/.test(title), "landing: ACCM in approved H1 only, not in <title>", title);
   }
   await p.close();
-  p = await open("/accm?step=transfer");
+  p = await open("/en");
   {
-    const r = await layout(p, "/accm transfer", { risk: null });
-    check(Boolean(await p.$("#j4-transfer-help")) && r.gold[0]?.length > 0, "transfer: template expanded on load, gold = mailto", JSON.stringify(r.gold));
+    const r = await layout(p, "landing /en", { risk: 1 });
+    check(r.gold[0] === "I don't have ACCM yet — register", "/en: one gold = Register", JSON.stringify(r.gold));
+    check(Boolean(await p.$('a[href="/en/accm/transfer"]')), "/en: outline Transfer -> /en/accm/transfer");
+  }
+  await p.close();
+  p = await open("/accm/transfer");
+  {
+    const r = await layout(p, "/accm/transfer", { risk: 1 });
+    check(Boolean(await p.$("#j4-transfer-help")) && r.gold[0] === "Buksan ang email", "transfer: template expanded on load, gold = mailto", JSON.stringify(r.gold));
     const mt = await p.$eval('#j4-transfer-help a[href^="mailto:"]', (a) => a.getAttribute("href"));
     check(mt === "mailto:csse@accmfx.com,roselle@accmfx.com?subject=For%20Transfer%20IB&body=Hi%2C%20please%20transfer%20my%20account%20to%20IB%20goldfx.society%40gmail.com%0A%0AThank%20you.", "transfer: mailto exact");
+    check(Boolean(await p.$('a[href="/system/join?next=/training"]')), "transfer: unlock -> /system/join?next=/training");
   }
   await p.close();
 
@@ -220,8 +224,8 @@ try {
   }
   p = await open("/academy/gold-starter");
   {
-    const r = await layout(p, "locked guest", { risk: 0 });
-    check(r.gold[0] === "May ACCM account ka na ba?", "locked: gold -> /accm", JSON.stringify(r.gold));
+    const r = await layout(p, "locked guest", { risk: 1 });
+    check(r.gold[0] === "Wala pa akong ACCM, mag-register", "locked: gold = Register (direct IB link)", JSON.stringify(r.gold));
     check(p.url().endsWith("/academy/gold-starter"), "locked: URL kept (rewrite, not redirect)", p.url());
     check(Boolean(await p.$('a[href="/login?next=%2Facademy%2Fgold-starter"]')), "locked guest: Log in keeps the path");
   }
@@ -247,7 +251,7 @@ try {
   await p.waitForSelector("#access-request-form");
   const r1 = await layout(p, "join no_match");
   tx = await text(p);
-  check(tx.includes("Iche-check pa namin. I-submit ang request para ma-review.") && tx.includes("Wala pang account? Mag-register →"), "no_match (AC9): neutral copy + register link, form visible");
+  check(tx.includes("Iche-check pa namin. Pag na-move ka na under GFX, bubukas ito pag nag-log in ka ulit.") && tx.includes("Wala pang account? Mag-register →"), "no_match (AC9): neutral copy + register link, form visible");
   check(!/Gold Reset|Academy kahit/.test(tx) && !(await p.$('main a[href^="/academy"], main a[href^="/courses/gold-reset"]')), "no_match: never points into lessons");
   check(r1.gold[0] === "I-submit ang request" && r1.gold.length === 1, "no_match: the only gold CTA is I-submit ang request", JSON.stringify(r1.gold));
   check(Boolean(await p.$("#j4-transfer-help")), "no_match: Transfer template expanded (AC5)");
@@ -286,12 +290,11 @@ try {
   check(!(await p.$("#access-request-form")), "after submit: form replaced by status");
   await p.close();
 
-  // ---- consent remembered ----
+  // ---- consent remembered (funnel simplify v3: auto allowlist check, no second tick) ----
   p = await open("/system/join", "consented");
-  check(await p.$eval('input[name="consent"]', (i) => i.checked && i.disabled), "returning: consent shown as already agreed (no re-tick)");
-  await clickText(p, "button", "I-link ang ACCM account mo");
-  await p.waitForFunction(() => document.body.innerText.includes("Iche-check pa namin."), { timeout: 15000 });
-  check(true, "returning: Verify works without ticking again");
+  const consentedTx = await text(p);
+  check(!(await p.$('input[name="consent"]')), "returning: join-v2 tick skipped (consent already on file)");
+  check(consentedTx.includes("Iche-check pa namin. Pag na-move ka na under GFX, bubukas ito pag nag-log in ka ulit.") && Boolean(await p.$("#access-request-form")), "returning: automatic allowlist check lands on the no-match UI");
   await p.close();
 
   // ---- active request (C) ----

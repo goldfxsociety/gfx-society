@@ -258,21 +258,25 @@ const { BROKER_COPY, BROKER_COPY_EN } = await import("../src/content/broker-guid
     assert.ok(!/\bVIP\b|\bPDE\b/.test(src));
   });
 }
-await t("join doors: /accm 'Meron na' + 'Tapos na' go to Verify with next=/academy (PH + EN); /broker unchanged", async () => {
-  assert.equal(ACCM_COPY.joinHref, "/system/join?next=%2Facademy"); assert.equal(BROKER_COPY.joinHref, "/system/join");
-  assert.equal(ACCM_COPY_EN.joinHref, "/en/system/join?next=%2Facademy"); assert.equal(BROKER_COPY_EN.joinHref, "/en/system/join");
+await t("join doors: landing Transfer unlock + /broker gold go to Verify; /broker href unchanged", async () => {
+  assert.equal(BROKER_COPY.joinHref, "/system/join");
+  assert.equal(BROKER_COPY_EN.joinHref, "/en/system/join");
+  const tr = read("src/components/landing/transfer-page.tsx");
+  assert.match(tr, /const unlock = en \? "\/en\/system\/join\?next=\/training" : "\/system\/join\?next=\/training";/);
 });
-await t("/accm (AC3/AC4): one gold per step; fork gold -> ?step=register; register gold = AccmLink, no checkbox; liveUrl null fallback", async () => {
-  const g = read("src/app/accm/accm-guide.tsx");
-  assert.equal(g.match(/className=\{gold\}/g)?.length, 2, "fork gold + register gold (exclusive steps)");
-  assert.match(g, /<Link href=\{`\$\{c\.path\}\?step=register`\} className=\{gold\}>\{c\.fork\.register\}<\/Link>/);
-  assert.match(g, /<Link href=\{c\.joinHref\} className=\{outline\}>\{c\.fork\.have\}<\/Link>/);
-  assert.match(g, /<AccmLink href=\{liveUrl\} className=\{gold\}>\{r\.cta\}<\/AccmLink>\s*\) : \(\s*<p[^>]*>\{r\.unavailable\}/);
-  assert.match(g, /<TransferHelp lang=\{lang\} expanded goldMailto \/>/, "transfer step: mailto is that step's one gold");
-  assert.ok(!/type="checkbox"|AccmSelfCheck|disabled=/.test(g + read("src/app/accm/code-chip.tsx")), "no 5-tick self-check gate");
-  assert.ok(!/href="\/academy|academyHref/.test(g), "no /academy link on /accm");
-  assert.equal(ACCM_COPY.register.noDeposit, "Walang minimum deposit para ma-verify sa GFX.");
-  assert.equal(ACCM_COPY_EN.register.noDeposit, "No minimum deposit to get verified with GFX.");
+await t("landing Register is a direct AccmLink; /accm 308s; transfer uses TransferHelp expanded + gold mailto; no self-check", async () => {
+  const g = read("src/components/landing/cta-pair.tsx");
+  assert.match(g, /<AccmLink href=\{registerHref\} className=\{gold\}>/);
+  assert.match(g, /<Link href=\{transferHref\} className=\{outline\}>/);
+  assert.match(read("src/app/accm/page.tsx"), /permanentRedirect\("\/"\)/);
+  const tr = read("src/components/landing/transfer-page.tsx");
+  assert.match(tr, /<TransferHelp lang=\{lang\} expanded goldMailto mailtoLabel=\{c\.openEmail\} copyLabel=\{c\.copyText\} \/>/);
+  const chip = read("src/app/accm/code-chip.tsx");
+  assert.ok(!/type="checkbox"|AccmSelfCheck/.test(g + chip + tr), "no 5-tick self-check gate");
+  assert.ok(!/href="\/academy|academyHref/.test(g + tr), "no /academy link on the landing or transfer page");
+  const { LANDING_COPY, LANDING_COPY_EN } = await import("../src/content/landing.ts");
+  assert.equal(LANDING_COPY.noDeposit, "Walang minimum deposit para ma-verify sa GFX.");
+  assert.equal(LANDING_COPY_EN.noDeposit, "No minimum deposit to get verified with GFX.");
 });
 await t("/broker: account CTA outline with IbDisclosureShort right under it", async () => {
   const p = read("src/app/broker/broker-guide.tsx");

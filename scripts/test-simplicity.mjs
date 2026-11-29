@@ -56,21 +56,25 @@ const ACCM_BRIDGE_DISCLOSURE_SRC = main("src/components/academy/accm-bridge.tsx"
 const { joinPath, joinLoginPath, joinSignupPath, joinBaseFrom, memberNext, MEMBERS_HOME } = await import("../src/lib/members/routes.ts");
 
 // ---- one gold per page (source: page + the layout/components it renders) ----
-// ACCM-first gate: "/" has two exclusive hero branches (Linked "Ituloy →" vs ACCM-first gold); /accm has one gold per
-// ?step (fork / register; the transfer step's gold mailto lives in TransferHelp behind goldMailto).
-const GOLD_EXPECT = { "/": 2 };
+// Funnel simplify v3: "/" and "/en" have two exclusive hero branches (Linked "Ituloy →" vs Register gold in AccmCtaPair).
+// /accm 308s to the landing. Transfer's one gold mailto lives in TransferHelp behind goldMailto.
+const GOLD_EXPECT = { "/": 2, "/en": 2 };
 const PAGES = {
-  "/": ["src/app/page.tsx"],
+  "/": ["src/app/page.tsx", "src/components/landing/cta-pair.tsx"],
+  "/en": ["src/app/en/page.tsx", "src/components/landing/cta-pair.tsx"],
   "/academy": ["src/app/academy/page.tsx", "src/components/academy/accm-bridge.tsx"],
   "/start": ["src/app/start/page.tsx"],
   "/community": ["src/app/community/page.tsx"],
-  "/accm + /en/accm": ["src/app/accm/page.tsx", "src/app/en/accm/page.tsx", "src/app/accm/accm-guide.tsx", "src/app/accm/code-chip.tsx"],
-  "/locked": ["src/app/locked/page.tsx"],
+  "/accm/transfer + /en/accm/transfer": ["src/app/accm/transfer/page.tsx", "src/app/en/accm/transfer/page.tsx", "src/components/landing/transfer-page.tsx", "src/app/system/join/transfer-help.tsx"],
+  "/locked": ["src/app/locked/page.tsx", "src/components/landing/cta-pair.tsx"],
   "/broker + /en/broker": ["src/app/broker/page.tsx", "src/app/en/broker/page.tsx", "src/app/broker/broker-guide.tsx"],
 };
-await t("/accm: the single gold class is used once per step (fork Register, register Open cents account)", async () => {
-  const g = read("src/app/accm/accm-guide.tsx");
-  assert.equal(g.match(/className=\{gold\}/g)?.length, 2);
+await t("/accm and /en/accm 308 to the landings; transfer has one gold mailto", async () => {
+  assert.match(read("src/app/accm/page.tsx"), /permanentRedirect\("\/"\)/);
+  assert.match(read("src/app/en/accm/page.tsx"), /permanentRedirect\("\/en"\)/);
+  assert.match(read("next.config.ts"), /source: "\/accm", destination: "\/", permanent: true/);
+  assert.match(read("next.config.ts"), /source: "\/en\/accm", destination: "\/en", permanent: true/);
+  assert.equal(read("src/app/system/join/transfer-help.tsx").match(/variant: "default"/g)?.length, 1);
 });
 for (const [route, files] of Object.entries(PAGES)) {
   await t(`${route}: exactly one gold (variant "default") CTA`, async () => {
@@ -79,12 +83,12 @@ for (const [route, files] of Object.entries(PAGES)) {
     assert.ok(!/<Button\b/.test(src), "no shadcn <Button> (defaults to gold)");
   });
 }
-await t("ACCM-first gate public golds: home + /locked -> /accm 'May ACCM account ka na ba?'; start = Lesson 1; bridge + community = Join", async () => {
+await t("Funnel simplify public golds: home + /locked use AccmCtaPair (Register gold, Transfer outline); start = Lesson 1; bridge + community = Join", async () => {
   const home = read("src/app/page.tsx");
-  assert.match(home, /<Link href="\/accm" className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{HOME_HERO\.gold\}\s*<\/Link>\s*<AccmLines \/>/);
-  assert.equal(HOME_HERO.gold, "May ACCM account ka na ba?");
+  assert.match(home, /<GuestLanding lang="tl" \/>/);
+  assert.equal(HOME_HERO.gold, "Wala pa akong ACCM, mag-register");
   assert.ok(!/FIRST_LESSON_PATH|href="\/academy|href="\/start|Start Lesson 1/.test(home), "AC1: no /academy or Lesson 1 link on home");
-  assert.match(read("src/app/locked/page.tsx"), /<Link href=\{en \? "\/en\/accm" : "\/accm"\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{c\.gold\}\s*<\/Link>\s*<AccmLines en=\{en\} \/>/);
+  assert.match(read("src/app/locked/page.tsx"), /<AccmCtaPair lang=\{en \? "en" : "tl"\} registerHref=\{registerHref\} transferHref=\{transferHref\} \/>/);
   assert.equal(LOCKED_COPY.tl.gold, HOME_HERO.gold);
   // /academy is Linked only: the bridge gold opens the member home (Design, PR85).
   assert.match(read("src/components/academy/accm-bridge.tsx"), /<Link href=\{OPEN_SYSTEM_HREF\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\)[^>]*>\s*\{OPEN_SYSTEM_CTA\}/);
@@ -114,15 +118,18 @@ await t("member home: one gold (Ituloy →), two exclusive branches", async () =
   assert.equal(ME.heroCta, "Ituloy →");
 });
 
-await t("home (AC1): ACCM H1 (approved exception), IB + licensing lines right under the gold, footer = RISK_LINE only; <title> has no ACCM", async () => {
+await t("home (AC1): ACCM H1 (approved exception), IB + licensing under the CTA pair, merged risk line on the guest footer; <title> has no ACCM", async () => {
   const home = read("src/app/page.tsx");
+  const landing = read("src/components/landing/guest-landing.tsx");
   assert.ok(!/<Button\b/.test(home));
-  assert.equal(HOME_HERO.h1, "Mag-register sa ACCM under GFX para ma-unlock ang Academy.");
-  assert.match(home, /title: \{ absolute: "GFX Trading System — gold trading, step by step" \}/);
-  assert.ok(!/ACCM/.test(home.match(/export const metadata[^\n]*/)[0]), "<title> has no ACCM");
+  assert.equal(HOME_HERO.h1, "Live gold trading kasama si Ben — mag-register sa ACCM under GFX.");
+  assert.match(home, /title: \{ absolute: LANDING_TITLE \}/);
+  assert.match(read("src/content/landing.ts"), /LANDING_TITLE = "GFX Trading System — live gold trading, step by step"/);
+  assert.ok(!/ACCM/.test("GFX Trading System — live gold trading, step by step"), "<title> has no ACCM");
+  assert.match(landing, /\{lang === "en" \? MERGED_RISK_LINE_EN : MERGED_RISK_LINE\}/);
   const footer = home.match(/<footer\b[^>]*data-testid="home-footer"[^>]*>([\s\S]*?)<\/footer>/)?.[1];
   assert.match(footer, /\{RISK_LINE\}/);
-  assert.ok(!/buttonVariants|<Link\b|<a\b|IbDisclosureShort/.test(footer), "footer has no button, link or second IB line");
+  assert.ok(!/buttonVariants|<Link\b|<a\b|IbDisclosureShort/.test(footer), "linked footer has no button, link or second IB line");
   const lines = read("src/components/funnel/gate-lines.tsx");
   assert.match(lines, /<p>\{en \? IB_DISCLOSURE_TEXT_EN : IB_DISCLOSURE_TEXT\}<\/p>\s*<p>\{NEUTRAL_LICENSING_TEXT\}<\/p>/, "byte-identical constants");
   assert.equal(IB_DISCLOSURE_TEXT, "Partner broker ng GFX ang ACCM.");
@@ -170,12 +177,14 @@ for (const pg of RISK_PAGES) {
     }
   });
 }
-await t("/accm + /en/accm (ACCM-first gate): education line once per step; Register adds the 1% + 'kaya mong mawala' line", async () => {
-  const g = stripC(read("src/app/accm/accm-guide.tsx"));
-  assert.match(g, /\{step === "register" \? `\$\{r\.risk\} ` : ""\}\s*\{en \? EDU_LINE_EN : EDU_LINE\}/);
-  assert.equal(ACCM_COPY.register.risk + " Education lang, not financial advice.", "Pera lang na kaya mong mawala. Max 1% risk per trade. Education lang, not financial advice.");
-  assert.equal(count(JSON.stringify(ACCM_COPY), RISK_RE), 1, "only the register risk line");
-  assert.equal(count(g + JSON.stringify(ACCM_COPY), EDU_RE), 0, "EDU line comes from gate-lines only");
+await t("landing + transfer: merged risk line verbatim on the guest landing; transfer uses the shared RISK_LINE", async () => {
+  const { MERGED_RISK_LINE, MERGED_RISK_LINE_EN } = await import("../src/content/landing.ts");
+  assert.equal(MERGED_RISK_LINE, "Signals can be wrong. Max 1% risk per trade. Education lang, not financial advice.");
+  assert.equal(MERGED_RISK_LINE_EN, "Signals can be wrong. Max 1% risk per trade. Education only, not financial advice.");
+  const g = stripC(read("src/components/landing/guest-landing.tsx"));
+  assert.match(g, /\{lang === "en" \? MERGED_RISK_LINE_EN : MERGED_RISK_LINE\}/);
+  const tr = stripC(read("src/components/landing/transfer-page.tsx"));
+  assert.match(tr, /\{en \? RISK_LINE_EN_SHORT : RISK_LINE\}/);
 });
 await t("P2-1 fixes: /broker drops the extra short line; duplicates removed or trimmed with existing wording only", async () => {
   const b = read("src/app/broker/broker-guide.tsx");
@@ -257,10 +266,10 @@ await t("IbDisclosureFull, accm-bridge disclosure, /broker risk box byte-identic
 await t("IB line + risk line shown on every public page that names ACCM (PH + EN)", async () => {
   assert.equal(ACCM_COPY.ib, IB_DISCLOSURE_TEXT); assert.equal(ACCM_COPY_EN.ib, IB_DISCLOSURE_TEXT_EN);
   assert.equal(BROKER_COPY.ib, IB_DISCLOSURE_TEXT); assert.equal(BROKER_COPY_EN.ib, IB_DISCLOSURE_TEXT_EN);
-  const g = read("src/app/accm/accm-guide.tsx");
-  assert.equal(g.match(/<AccmLines en=\{en\} \/>/g)?.length, 2, "fork + register: IB + licensing lines under the ACCM buttons");
-  assert.match(g, /<AccmLink href=\{liveUrl\} className=\{gold\}>[\s\S]*?<AccmLines en=\{en\} \/>\s*<p[^>]*data-testid="no-deposit">\{r\.noDeposit\}/, "AC4: IB, licensing, no-deposit visible without expanding");
-  assert.match(g, /<TransferHelp lang=\{lang\} expanded goldMailto \/>\s*<p className="text-xs text-muted-foreground">\{c\.ib\}<\/p>/);
+  const g = read("src/components/landing/guest-landing.tsx");
+  assert.match(g, /<AccmCtaPair[\s\S]*?<AccmLines en=\{lang === "en"\} \/>[\s\S]*?data-testid="no-deposit"/, "IB, licensing, no-deposit under the CTA pair");
+  const tr = read("src/components/landing/transfer-page.tsx");
+  assert.match(tr, /<TransferHelp lang=\{lang\} expanded goldMailto mailtoLabel=\{c\.openEmail\} copyLabel=\{c\.copyText\} \/>[\s\S]*?<AccmLines en=\{en\} \/>/);
   const v = read("src/app/system/join/join-view.tsx");
   assert.match(v, /\{en \? RISK_LINE_EN_SHORT : SYSTEM_COPY\.risk\}/);
   assert.match(v, /\{en \? IB_DISCLOSURE_TEXT_EN : IB_DISCLOSURE_TEXT\}/);
@@ -350,7 +359,7 @@ await t("EN J4 caption, EN reuse verbatim, JOIN_COPY_EN keys match JOIN_COPY", a
   assert.equal(JOIN_COPY.submit, "I-link ang ACCM account mo"); assert.equal(JOIN_COPY_EN.submit, "Link your ACCM account");
   assert.ok(!("continueGoldReset" in JOIN_COPY) && !("academyLink" in JOIN_COPY), "ACCM-first gate: no Gold Reset / free Academy links on the join door");
   assert.equal(JOIN_COPY_EN.title, "Verify your account"); assert.equal(JOIN_COPY.title, "I-verify ang account mo");
-  assert.equal(JOIN_COPY.notVerified, "Iche-check pa namin. I-submit ang request para ma-review.");
+  assert.equal(JOIN_COPY.notVerified, "Iche-check pa namin. Pag na-move ka na under GFX, bubukas ito pag nag-log in ka ulit.");
   assert.equal(JOIN_COPY.registerLink, "Wala pang account? Mag-register →");
   assert.equal(JOIN_COPY_EN.loggedOutIntro, "Log in with your Academy account to verify your membership.");
   assert.equal(JOIN_COPY.loggedOutIntro, "Log in with your Academy account para ma-verify ang membership mo.");
@@ -360,22 +369,30 @@ await t("EN J4 caption, EN reuse verbatim, JOIN_COPY_EN keys match JOIN_COPY", a
   assert.match(form, /lang === "en"\s*\? \{ C: JOIN_COPY_EN, R: REQUEST_COPY_EN/);
   assert.match(help, /const T = lang === "en" \? TRANSFER_COPY_EN : TRANSFER_COPY;/);
 });
-await t("EN headlines + no ACCM in any H1 / title / og:title (PH + EN)", async () => {
-  assert.equal(ACCM_COPY_EN.fork.h1, "One step before the Academy"); assert.equal(ACCM_COPY.fork.h1, "Isang step bago ang Academy");
-  for (const c of [ACCM_COPY, ACCM_COPY_EN]) for (const h of [c.fork.h1, c.register.h1, c.transfer.h1, c.title]) assert.ok(!/ACCM/.test(h), h);
-  for (const h of [LOCKED_COPY.tl.h1, LOCKED_COPY.en.h1]) assert.ok(!/ACCM/.test(h), h);
+await t("EN headlines + no ACCM in titles except the approved landing H1", async () => {
+  const { LANDING_TITLE, LANDING_COPY, LANDING_COPY_EN, TRANSFER_PAGE_COPY, TRANSFER_PAGE_COPY_EN } = await import("../src/content/landing.ts");
+  assert.ok(!/ACCM/.test(LANDING_TITLE));
+  assert.match(LANDING_COPY.h1, /ACCM/, "approved ACCM-in-H1 exception");
+  assert.match(LANDING_COPY_EN.h1, /ACCM/, "approved ACCM-in-H1 exception");
+  for (const h of [TRANSFER_PAGE_COPY.h1, TRANSFER_PAGE_COPY_EN.h1, TRANSFER_PAGE_COPY.title, TRANSFER_PAGE_COPY_EN.title, LOCKED_COPY.tl.h1, LOCKED_COPY.en.h1]) {
+    assert.ok(!/ACCM/.test(h), h);
+  }
   assert.equal(BROKER_COPY.h1, "Start small when you're ready"); assert.equal(BROKER_COPY_EN.h1, "Start small when you're ready");
   for (const c of [BROKER_COPY, BROKER_COPY_EN]) for (const k of ["h1", "title"]) assert.ok(!/ACCM/.test(c[k]), `${c.path} ${k}`);
   assert.ok(!/ACCM/.test(JOIN_COPY.title + JOIN_COPY_EN.title));
-  assert.match(read("src/app/accm/accm-guide.tsx"), /openGraph: \{ title: c\.title/);
   assert.match(read("src/app/broker/broker-guide.tsx"), /openGraph: \{\s*title: c\.title/);
 });
-await t("language switch + hreflang both ways on accm / broker / join", async () => {
-  const pairs = [["src/app/accm/accm-guide.tsx", "/en/accm", "/accm"], ["src/app/broker/broker-guide.tsx", "/en/broker", "/broker"], ["src/app/system/join/join-view.tsx", "/en/system/join", "/system/join"]];
+await t("language switch + hreflang both ways on landing / transfer / broker / join", async () => {
+  const pairs = [
+    ["src/components/landing/guest-landing.tsx", "/en", "/"],
+    ["src/components/landing/transfer-page.tsx", "/en/accm/transfer", "/accm/transfer"],
+    ["src/app/broker/broker-guide.tsx", "/en/broker", "/broker"],
+    ["src/app/system/join/join-view.tsx", "/en/system/join", "/system/join"],
+  ];
   for (const [f, en, tl] of pairs) assert.ok(read(f).includes(`enHref="${en}" tlHref="${tl}"`), f);
-  for (const f of ["src/app/accm/accm-guide.tsx", "src/app/broker/broker-guide.tsx", "src/app/system/join/page.tsx", "src/app/en/system/join/page.tsx"]) {
+  for (const f of ["src/app/page.tsx", "src/app/en/page.tsx", "src/app/accm/transfer/page.tsx", "src/app/en/accm/transfer/page.tsx", "src/app/broker/broker-guide.tsx", "src/app/system/join/page.tsx", "src/app/en/system/join/page.tsx"]) {
     const s = read(f);
-    assert.match(s, /languages: \{ en: "\/en\/[a-z/]+", "fil-PH": "\/[a-z/]+", "x-default": "\/[a-z/]+" \}/, f);
+    assert.match(s, /languages: \{ en: "\/en(?:\/[a-z/]+)?", "fil-PH": "\/[a-z/]*", "x-default": "\/[a-z/]*" \}/, f);
   }
   assert.match(read("src/components/academy/language-switch.tsx"), /enHref = EN, tlHref = TL/, "Gold Starter defaults kept");
 });
@@ -396,8 +413,9 @@ await t("EN join door: login/signup return to /en/system/join; same actions; nex
 // ---- copy rules ----
 await t("copy rules on all new / changed public copy: no VIP, PDE, income/profit/win-rate claims, free bot, demo first, internal names", async () => {
   const copy = JSON.stringify([ACCM_COPY, ACCM_COPY_EN, BROKER_COPY, BROKER_COPY_EN, JOIN_COPY, JOIN_COPY_EN, SYSTEM_UNDER_CTA_EN, CODE_CHIP_UI, HOME_HERO, LOCKED_COPY, ME.home, TRANSFER_COPY_EN])
-    + ["src/app/page.tsx", "src/app/community/page.tsx", "src/app/start/page.tsx", "src/components/academy/accm-bridge.tsx", "src/app/training/page.tsx"].map(read).join("");
-  for (const re of [/\bVIP\b/i, /\bPDE\b/, /win[- ]?rate/i, /\bincome\b/i, /free bot/i, /demo first/i, /\bJarvis\b/, /\bBen\b/]) assert.ok(!re.test(copy.replace(/\/\/.*$|\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}/gm, "")), String(re));
+    + ["src/app/page.tsx", "src/app/community/page.tsx", "src/app/start/page.tsx", "src/components/academy/accm-bridge.tsx", "src/app/training/page.tsx", "src/content/landing.ts", "src/lib/landing/gold-quiz.ts"].map(read).join("");
+  const stripped = copy.replace(/\/\/.*$|\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}/gm, "").replace(/Live gold trading kasama si Ben — mag-register sa ACCM under GFX\./g, "").replace(/Trade gold live with Ben — register with ACCM under GFX\./g, "");
+  for (const re of [/\bVIP\b/i, /\bPDE\b/, /win[- ]?rate/i, /\bincome\b/i, /free bot/i, /demo first/i, /\bJarvis\b/, /\bBenjamin\b/, /Ben [A-Z][a-z]+/]) assert.ok(!re.test(stripped), String(re));
   // "profit" / "guarantee" only as negations (risk disclaimers), never as a claim.
   for (const m of copy.matchAll(/[^.]*\b(profit|guarantee)[^.]*\./gi)) assert.match(m[0], /\b(no|not|walang|hindi|is profit guaranteed|guaranteed ba)\b|\?/i, m[0]);
   assert.ok(!/Discord community namin ay para sa/.test(read("src/app/community/page.tsx")), "no Discord-first block");
@@ -407,7 +425,8 @@ await t("copy rules on all new / changed public copy: no VIP, PDE, income/profit
 });
 await t("EN copy objects carry no Taglish", async () => {
   const vals = (o) => (typeof o === "string" ? [o] : typeof o === "function" ? [o("x", "y")] : Object.values(o ?? {}).flatMap(vals));
-  const en = JSON.stringify(vals([ACCM_COPY_EN, BROKER_COPY_EN, JOIN_COPY_EN, SYSTEM_UNDER_CTA_EN, CODE_CHIP_UI.en, LOCKED_COPY.en, REQUEST_COPY_EN, TRANSFER_COPY_EN]));
+  const { LANDING_COPY_EN: L_EN, TRANSFER_PAGE_COPY_EN: T_EN } = await import("../src/content/landing.ts");
+  const en = JSON.stringify(vals([ACCM_COPY_EN, BROKER_COPY_EN, JOIN_COPY_EN, SYSTEM_UNDER_CTA_EN, CODE_CHIP_UI.en, LOCKED_COPY.en, REQUEST_COPY_EN, TRANSFER_COPY_EN, L_EN, T_EN]));
   for (const w of ["ang", "lang", "mo", "namin", "kung", "hindi", "pera", "laging", "muna", "ito", "sa", "mag-", "i-"]) assert.ok(!new RegExp(`(^|[\\s"(])${w}(?=[\\s".,)])`, "i").test(en), w);
 });
 
@@ -476,13 +495,18 @@ await t("P3 type/spacing pass (Appendix G): H1 24px inner / 30px landing, H2 18p
   assert.match(gs, /flex-col gap-8 px-6 py-6/); assert.ok(!/text-xl font-semibold/.test(gs), "gold-starter H2 18px");
   assert.match(read("src/app/go/[code]/page.tsx"), /<h1 className="text-2xl font-bold tracking-tight">Welcome to GFX Society<\/h1>/);
   assert.match(read("src/app/start/page.tsx"), /bg-amber-500\/10 p-4 text-sm/);
-  assert.match(read("src/app/accm/accm-guide.tsx"), /<Expander summary=\{c\.how\} testId="how" id=\{ACCM_DISCORD_ID\}>/, "spec §2 B: old guide/FAQ under one muted expander");
+  assert.match(read("src/components/landing/discord-prep.tsx"), /<Expander summary=\{summary\} testId="discord-prep" id=\{ACCM_DISCORD_ID\}>/, "Discord #verify prep under a closed expander on the landing");
   assert.match(read("src/app/courses/page.tsx"), /<h2 className="text-lg font-semibold">/);
   const ib = read("src/components/compliance/ib-disclosure.tsx");
   assert.ok(ib.includes(GATE_S5));
   assert.equal(withLegacyIbChoice(preGateS5(ib)), read_at("a141f8f4d09dbf677cc86c3d13924c566649e744", "src/components/compliance/ib-disclosure.tsx"), "IB disclosure file unchanged except the UU sentence + gate §5");
-  // ACCM-first gate §0: only the "Free forever" description line changed on /signup; required consent untouched.
-  assert.equal(read("src/app/signup/page.tsx").replace("This saves your progress across devices.", "Free forever — this just saves your progress across devices."), read_at("a141f8f4d09dbf677cc86c3d13924c566649e744", "src/app/signup/page.tsx"), "/signup (required consent) untouched");
+  // Required 18+ signup consent wording stays byte-identical; join-v2 consent was added as its own required tick (funnel simplify v3).
+  const signup = read("src/app/signup/page.tsx");
+  const baseSignup = read_at("a141f8f4d09dbf677cc86c3d13924c566649e744", "src/app/signup/page.tsx");
+  const req = (s) => s.slice(s.indexOf("I am 18 or older"), s.indexOf("Required ito para ma-create"));
+  assert.equal(req(signup), req(baseSignup), "required 18+ consent text untouched");
+  assert.match(signup, /id="joinConsent"/);
+  assert.match(signup, /JOIN_COPY\.consentCheckbox/);
 });
 function read_at(ref, f) { return execFileSync("git", ["show", `${ref}:${f}`], { cwd: root, encoding: "utf8" }); }
 await t("/broker link: muted text link on /resources, /accm and /en/accm (Design P2 note); never gold, not in the bottom nav", async () => {
@@ -586,7 +610,7 @@ await t("LessonHelp (P3-13): muted 'Paano sumali sa Universe Unlimited Discord �
   assert.match(h, /<NextStepLink location="lesson_help" href=\{LESSON_DISCORD_HREF\} className="inline-flex min-h-11 items-center self-start underline">\s*\{LESSON_DISCORD_LINK\}/);
   const AG = await import("../src/content/accm-guide.ts");
   assert.equal(AG.LESSON_DISCORD_LINK, "Paano sumali sa Universe Unlimited Discord →");
-  assert.equal(AG.LESSON_DISCORD_HREF, "/accm#discord");
+  assert.equal(AG.LESSON_DISCORD_HREF, "/#discord");
   assert.equal(AG.ACCM_DISCORD_ID, "discord");
   assert.ok(!/discord\.gg|DISCORD_INVITE_URL|DiscordApplyLink/.test(h), "ACCM first: never straight to Discord from a lesson");
   assert.ok(!/variant/.test(h), "not a button");
@@ -647,9 +671,9 @@ await t("/accm compact footer: visible line still RISK_LINE / RISK_LINE_EN_SHORT
   const { outside, inside } = split(renderToStaticMarkup(React.createElement(RF.RiskFooter, { compact: "tl" })));
   assert.equal(outside, RISK_LINE); assert.ok(inside.includes(RF.RISK_EDU_LINE));
 });
-await t("P3-13: id=\"discord\" on the /accm + /en/accm 'Paano ito gumagana?' expander (Discord #verify prep), opened by OpenOnHash", async () => {
-  const g = read("src/app/accm/accm-guide.tsx");
-  assert.match(g, /<Expander summary=\{c\.how\} testId="how" id=\{ACCM_DISCORD_ID\}>[\s\S]*?\{c\.discordPrep\}[\s\S]*?<\/Expander>\s*<OpenOnHash id=\{ACCM_DISCORD_ID\} \/>/);
+await t("P3-13: id=\"discord\" on the landing Discord prep expander, opened by OpenOnHash", async () => {
+  const g = read("src/components/landing/discord-prep.tsx");
+  assert.match(g, /<Expander summary=\{summary\} testId="discord-prep" id=\{ACCM_DISCORD_ID\}>[\s\S]*?\{copy\.discordPrep\}[\s\S]*?<\/Expander>\s*<OpenOnHash id=\{ACCM_DISCORD_ID\} \/>/);
   assert.match(read("src/components/layout/expander.tsx"), /<details id=\{id\}/);
   const o = read("src/components/layout/open-on-hash.tsx");
   assert.match(o, /window\.location\.hash !== `#\$\{id\}`/); assert.match(o, /el\.open = true/); assert.match(o, /"hashchange"/);
@@ -781,15 +805,18 @@ await t("ACCM-first gate guards (AC6, AC9-13): page backups, /locked noindex, si
   const users = shipped.filter((f) => f.endsWith(".tsx") && read(f).includes("<DiscordApplyLink"));
   assert.deepEqual(users.sort(), ["src/app/training/page.tsx", "src/components/funnel/gate-lines.tsx"], "/training = Linked Signals card (unchanged)");
   assert.match(read("src/components/funnel/gate-lines.tsx"), /<DiscordApplyLink page=\{page\}[^>]*className=\{MUTED_LINK\}/);
-  // AC13: education line once per gate page
-  for (const f of ["src/app/page.tsx", "src/app/locked/page.tsx", "src/app/accm/accm-guide.tsx"])
-    assert.equal(read(f).match(/(?:EDU_LINE(?:_EN)?|RISK_LINE)\}/g)?.length, 1, f);
+  // AC13 / v3: one risk line render per gate page (linked home keeps RISK_LINE; guest + lock use the merged line).
+  assert.equal(read("src/app/page.tsx").match(/\{RISK_LINE\}/g)?.length, 1, "linked home footer");
+  assert.match(read("src/components/landing/guest-landing.tsx"), /data-testid="risk-line">\s*\{lang === "en" \? MERGED_RISK_LINE_EN : MERGED_RISK_LINE\}/);
+  assert.match(read("src/app/locked/page.tsx"), /data-testid="risk-line">\{en \? MERGED_RISK_LINE_EN : MERGED_RISK_LINE\}/);
 });
 
 await t("PR85 Design answers: /accm out of the sitemap (noindex); /tt + /go/<code> land on / with the same UTMs + first-touch capture; Linked label", async () => {
   const sm = stripC(read("src/app/sitemap.ts"));
-  assert.ok(!/\/accm/.test(sm), "/accm + /en/accm not in the sitemap");
-  assert.match(read("src/app/accm/accm-guide.tsx"), /robots: \{ index: false, follow: true \}/);
+  assert.match(sm, /"\/accm\/transfer"/);
+  assert.match(sm, /"\/en\/accm\/transfer"/);
+  assert.match(sm, /"\/en"/);
+  assert.ok(!/"\/accm"/.test(sm) && !/"\/en\/accm"/.test(sm), "bare /accm and /en/accm stay out of the sitemap");
   const { resolveGoCode } = await import("../src/lib/links/go-codes.ts");
   for (const [code, src, med] of [["ig_bio", "instagram", "bio"], ["fb261012_lotsize", "facebook", "organic_post"], ["ref_m0042", "referral", "member"], ["tt_bio", "tiktok", "bio"]]) {
     const g = resolveGoCode(code);

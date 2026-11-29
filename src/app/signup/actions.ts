@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { SIGNUP_CONSENT_VERSION } from "@/config/legal";
+import { MEMBERS_CONSENT_VERSION } from "@/content/members-gate";
 import { isCaptchaError, withCaptcha } from "@/lib/auth/captcha";
 import { emailConfirmRedirect } from "@/lib/auth/safe-next";
 import { signupOutcome, type SignupResult } from "@/lib/auth/signup-outcome";
@@ -15,6 +16,7 @@ export type SignupInput = {
   password: string;
   experienceLevel: string;
   consentRequired: boolean;
+  joinConsent: boolean;
   consentMarketing: boolean;
   /** Turnstile token (only sent when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set). */
   captchaToken?: string;
@@ -31,8 +33,8 @@ const EXPERIENCE_LEVELS = new Set(["", "never_traded", "demo_only", "trading_liv
  * ISO timestamp. Errors come back as friendly messages, never a generic 500.
  */
 export async function signUpWithConsent(input: SignupInput): Promise<SignupResult> {
-  if (input?.consentRequired !== true) {
-    return { ok: false, error: "Please tick the consent box to create your account." };
+  if (input?.consentRequired !== true || input?.joinConsent !== true) {
+    return { ok: false, error: "Please tick the consent boxes to create your account." };
   }
   const email = String(input.email ?? "").trim();
   const password = String(input.password ?? "");
@@ -61,6 +63,7 @@ export async function signUpWithConsent(input: SignupInput): Promise<SignupResul
           consent_required: true,
           consent_marketing: input.consentMarketing === true,
           consented_at: new Date().toISOString(),
+          join_consent_version: MEMBERS_CONSENT_VERSION,
         },
         emailRedirectTo,
       }, input.captchaToken),

@@ -18,6 +18,7 @@ import { CaptchaError, Turnstile } from "@/components/members/turnstile";
 import { captchaBlocksSubmit, initialCaptchaState, type CaptchaState } from "@/lib/auth/captcha";
 import { safeNextPath } from "@/lib/auth/safe-next";
 import { SIGNUP_CONFIRM_COPY as CC } from "@/content/signup-confirm";
+import { JOIN_COPY } from "@/content/members-gate";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -32,6 +33,7 @@ export default function SignupPage() {
   const [experienceLevel, setExperienceLevel] = useState("");
   // Both consent boxes are unticked by default (RA 10173). Never pre-tick.
   const [consentRequired, setConsentRequired] = useState(false);
+  const [joinConsent, setJoinConsent] = useState(false);
   const [consentMarketing, setConsentMarketing] = useState(false);
   // Turnstile (flag off: "off", signup unchanged). Tokens are single-use: remount per attempt.
   const [captcha, setCaptcha] = useState<CaptchaState>(initialCaptchaState);
@@ -40,8 +42,8 @@ export default function SignupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!consentRequired) {
-      setError("I-check muna ang consent box para magawa ang account mo. (Please tick the required consent box.)");
+    if (!consentRequired || !joinConsent) {
+      setError("I-check muna ang required consent boxes para magawa ang account mo. (Please tick the required consent boxes.)");
       return;
     }
     setLoading(true);
@@ -55,6 +57,7 @@ export default function SignupPage() {
       password,
       experienceLevel,
       consentRequired,
+      joinConsent,
       consentMarketing,
       ...(captcha.status === "off" ? {} : { captchaToken: captcha.token }),
       ...(nextParam ? { next: nextParam } : {}),
@@ -195,6 +198,25 @@ export default function SignupPage() {
               </label>
             </div>
             <p className="-mb-2 text-sm font-semibold">
+              <span className="mr-1 rounded bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">Required</span>
+              {JOIN_COPY.consentLead}
+            </p>
+            <div className="flex items-start gap-3 text-sm leading-relaxed">
+              <input
+                id="joinConsent"
+                type="checkbox"
+                checked={joinConsent}
+                onChange={(e) => setJoinConsent(e.target.checked)}
+                required
+                className="mt-0.5 h-6 w-6 shrink-0 accent-primary"
+              />
+              <label htmlFor="joinConsent">
+                <strong>{JOIN_COPY.consentLead}</strong> {JOIN_COPY.consentBody}{" "}
+                {JOIN_COPY.consentCheckbox}{" "}
+                <Link href="/privacy" className="-my-3 inline-block py-3 underline" target="_blank">{JOIN_COPY.privacyLink}</Link>.
+              </label>
+            </div>
+            <p className="-mb-2 text-sm font-semibold">
               <span className="mr-1 rounded border border-border px-1.5 py-0.5 text-xs">Optional</span>
               Community news at updates (optional ito)
             </p>
@@ -216,17 +238,17 @@ export default function SignupPage() {
             <CaptchaError id="captcha-error-signup" show={captchaFailed} />
             <Button
               type="submit"
-              disabled={loading || !consentRequired || captchaBlocksSubmit(captcha)}
+              disabled={loading || !consentRequired || !joinConsent || captchaBlocksSubmit(captcha)}
               aria-describedby={
-                [!consentRequired && "signup-disabled-reason", captchaFailed && "captcha-error-signup"].filter(Boolean).join(" ") || undefined
+                [(!consentRequired || !joinConsent) && "signup-disabled-reason", captchaFailed && "captcha-error-signup"].filter(Boolean).join(" ") || undefined
               }
               className="h-12 w-full text-base"
             >
               {loading ? "Creating account..." : "Sign up"}
             </Button>
-            {!consentRequired && (
+            {(!consentRequired || !joinConsent) && (
               <p id="signup-disabled-reason" className="-mt-2 text-sm text-muted-foreground">
-                I-check muna ang Required box para ma-create ang account mo.
+                I-check muna ang Required boxes para ma-create ang account mo.
               </p>
             )}
           </form>
