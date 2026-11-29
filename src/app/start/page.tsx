@@ -4,28 +4,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { getLessonMinutes } from "@/lib/academy/lesson-minutes";
 import { FIRST_LESSON_PATH } from "@/config/academy";
-import { IB_DISCLOSURE_TEXT } from "@/config/partners";
 import { RISK_LINE } from "@/config/training";
-import { JOIN_SYSTEM_CTA } from "@/content/access-request";
-import { MEMBERS_ONLY_HINT } from "@/content/members-gate";
+import { requireLinked } from "@/lib/members/membership";
 
-export const metadata: Metadata = {
-  title: "Start here",
-  description: "New to trading? Your first steps with the free GFX Academy — no signup needed.",
-  alternates: { canonical: "/start" },
-  openGraph: {
-    title: "Start here",
-    description: "New to trading? Your first steps with the free GFX Academy — no signup needed.",
-    url: "/start",
-    images: ["/opengraph-image"],
-  },
-};
+// ACCM-first gate (spec §1, §3): Linked-only page. noindex, out of the sitemap; no free-offer meta.
+export const metadata: Metadata = { title: "Start here", robots: { index: false, follow: false } };
 
 const STEPS = [
   {
     n: 1,
     title: "Do Lesson 1",
-    body: "What is the financial market, and where does gold fit in? No account needed.",
+    body: "What is the financial market, and where does gold fit in?",
     href: FIRST_LESSON_PATH,
     cta: "Start Lesson 1 →",
   },
@@ -43,20 +32,10 @@ const STEPS = [
     href: "/academy/elementary/cents-account-your-first-real-money-practice",
     cta: "Basahin: Cents Account lesson →",
   },
-  {
-    n: 4,
-    title: "Optional next step: Join the Trading System",
-    body: "Hindi kailangan para matuto. Kapag ready ka na, join the Trading System.",
-    href: "/system/join",
-    cta: JOIN_SYSTEM_CTA,
-    note: IB_DISCLOSURE_TEXT,
-    risk: RISK_LINE,
-  },
 ];
 
-export const revalidate = 3600;
-
 export default async function StartPage() {
+  await requireLinked("/start"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const l1Minutes = await getLessonMinutes(FIRST_LESSON_PATH.split("/").pop()!);
   return (
     <div lang="fil" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
@@ -64,11 +43,7 @@ export default async function StartPage() {
         <span className="text-xs font-semibold uppercase tracking-widest text-primary">
           Start here
         </span>
-        <h1 className="text-2xl font-bold tracking-tight">Your first steps (libre)</h1>
-        <p className="text-sm text-muted-foreground">
-          No signup needed to learn. Create a free account later if you want to
-          save your progress.
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">Your first steps</h1>
       </div>
       <ol className="flex flex-col gap-3">
         {STEPS.map((s) => (
@@ -78,23 +53,19 @@ export default async function StartPage() {
               {s.n === 1 && l1Minutes ? ` (~${l1Minutes} min)` : ""}
             </p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{s.body}</p>
-            {/* QA P3-6: members-only before the Join click. */}
-            {s.n === 4 ? <p className="mt-1 text-xs text-muted-foreground" data-testid="members-only-hint">{MEMBERS_ONLY_HINT}</p> : null}
-            {/* One gold per screen (simplicity spec v2, Ben's decision 1): step 4 Join; Lesson 1 is outline. */}
+            {/* One gold per screen: Lesson 1 (Linked only since the ACCM-first gate; the Join step is gone). */}
             <Link
               href={s.href}
-              className={cn(buttonVariants({ variant: s.n === 4 ? "default" : "outline" }), "mt-3 h-11 w-full")}
+              className={cn(buttonVariants({ variant: s.n === 1 ? "default" : "outline" }), "mt-3 h-11 w-full")}
             >
               {s.cta}
             </Link>
-            {"note" in s && s.note ? <p className="mt-2 text-xs text-muted-foreground">{s.note}</p> : null}
-            {"risk" in s && s.risk ? <p className="mt-1 text-xs text-muted-foreground" data-testid="risk-line">{s.risk}</p> : null}
           </li>
         ))}
       </ol>
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
-          Already know the basics? Take the GFX Diagnostic (free account) to find your level.
+          Already know the basics? Take the GFX Diagnostic to find your level.
         </p>
         <Link href="/diagnostic" className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full")}>
           GFX Diagnostic →
@@ -103,6 +74,7 @@ export default async function StartPage() {
       <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
         Real risk of loss. Start small, laging may stop loss.
       </p>
+      <p className="text-xs text-muted-foreground" data-testid="risk-line">{RISK_LINE}</p>
     </div>
   );
 }

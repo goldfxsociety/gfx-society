@@ -4,50 +4,22 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { buttonVariants } from "@/components/ui/button";
 import { StartDiagnosticButton } from "@/components/diagnostic/start-diagnostic-button";
+import { requireLinked } from "@/lib/members/membership";
 
 export const metadata: Metadata = {
   title: "Skills Diagnostic",
-  description: "Find your starting point: a short gold trading skills check that recommends your first lessons.",
-  alternates: { canonical: "/diagnostic" },
-  openGraph: { title: "Skills Diagnostic", description: "Find your starting point: a short gold trading skills check that recommends your first lessons.", url: "/diagnostic", images: ["/opengraph-image"] },
 };
 
 
 export default async function DiagnosticIntroPage() {
+  await requireLinked("/diagnostic"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-        <h1 className="text-2xl font-bold tracking-tight">The GFX Diagnostic</h1>
-        <p className="text-sm text-muted-foreground">
-          A short quiz that finds your starting level. It needs a free account so we can
-          save your results and point you to the right lesson.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Brand new to trading? You don&apos;t need it — start with Lesson 1, no signup needed.
-        </p>
-        <Link href="/start" className={cn(buttonVariants({ variant: "default" }), "h-12 w-full text-base")}>
-          Start here (no signup)
-        </Link>
-        <p className="text-sm text-muted-foreground">Already have an account? Log in to save your results.</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>
-            Log in
-          </Link>
-          <Link href="/signup" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>
-            Sign up
-          </Link>
-        </div>
-        <Link href="/academy" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline">
-          Or go straight to the Academy
-        </Link>
-      </div>
-    );
-  }
+  // Linked only (requireLinked above), so the old logged-out "free account" screen is gone (ACCM-first gate §3).
+  if (!user) return null;
 
   const { data: previousSession } = await supabase
     .from("diagnostic_sessions")

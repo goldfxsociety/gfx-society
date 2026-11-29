@@ -8,7 +8,6 @@ import { MembersFooter } from "@/components/training/members-footer";
 import { RISK_LINE } from "@/config/training";
 import { Expander } from "@/components/layout/expander";
 import { getMembership } from "@/lib/members/membership";
-import { tierFrom } from "@/lib/members/tier";
 import { showMembersNav } from "@/lib/training/member-surface";
 import { DepositInfo } from "@/components/members/deposit-info";
 import { DeleteAccountForm } from "./delete-account-form";
@@ -25,8 +24,6 @@ export default async function AccountPage() {
     data: { user },
   } = await supabase.auth.getUser();
   const { membership } = await getMembership();
-  // Sprint 3: Explorers (signed in, confirmed email) get the members nav too (explorer-linked-tiers-spec §2.4).
-  const explorer = Boolean(user) && tierFrom({ loggedIn: true, confirmed: Boolean(user?.email_confirmed_at), membership }) === "explorer";
   const linked = membership === "active" || membership === "grace";
 
   if (!user) {
@@ -75,12 +72,12 @@ export default async function AccountPage() {
       </Expander>
 
       {/* Members get the risk line from MembersFooter; everyone else gets it here (once per page either way). */}
-      {showMembersNav(membership, explorer) ? null : (
+      {showMembersNav(membership) ? null : (
         <p className="text-xs text-muted-foreground" data-testid="risk-line">{RISK_LINE}</p>
       )}
     </div>
   );
-  if (!showMembersNav(membership, explorer)) return body;
+  if (!showMembersNav(membership)) return body;
   return (
     <div className="mx-auto flex w-full flex-1 gap-8 lg:max-w-6xl lg:px-4">
       <MembersNav active="account" />

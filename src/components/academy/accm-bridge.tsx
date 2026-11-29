@@ -20,8 +20,7 @@ export function AccmBridge() {
         Ready na mag-practice with real, small money?
       </h2>
       <p className="text-sm text-muted-foreground">
-        Hindi required ang broker account para matuto sa GFX Academy, free lahat ng lessons. Pero kung ready ka nang
-        mag-practice live, pwede kang mag-open ng <strong>cents account</strong> with small money na kaya mong mawala,
+        Kung ready ka nang mag-practice live, pwede kang mag-open ng <strong>cents account</strong> with small money na kaya mong mawala,
         max 1% risk per trade, laging may stop loss.
       </p>
       {/* The /academy page's one gold CTA (simplicity spec v2, Ben's decision 1). Discord-promise paragraph removed. */}
@@ -32,7 +31,7 @@ export function AccmBridge() {
         href="/accm"
         className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full whitespace-normal py-2 text-sm")}
       >
-        Open ACCM account (optional)
+        Open ACCM account
       </Link>
       <p className="text-sm text-muted-foreground">{ACCM_BRIDGE_DISCLOSURE}</p>
       <p className="text-xs text-muted-foreground" data-testid="risk-line">{RISK_LINE}</p>

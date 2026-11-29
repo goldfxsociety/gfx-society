@@ -9,6 +9,7 @@ import { computeCompetencyEvidence, type EvidenceLessonInput } from "@/lib/compe
 import { CompetencyCard } from "@/components/dashboard/competency-card";
 import { ContinueLearningLink } from "@/components/dashboard/continue-learning-link";
 import { getLessonMinutes } from "@/lib/academy/lesson-minutes";
+import { requireLinked } from "@/lib/members/membership";
 
 const COMPETENCY_ORDER = [
   "foundations",
@@ -37,35 +38,14 @@ const COMPETENCY_LABEL: Record<string, string> = {
 };
 
 export default async function DashboardPage() {
+  await requireLinked("/dashboard"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    return (
-      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-10">
-        <h1 className="text-2xl font-bold tracking-tight">Your Progress</h1>
-        <p className="text-base">
-          I-save ang Academy progress mo gamit ang free account.
-        </p>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Makita kung aling lessons at quizzes ang natapos mo na</li>
-          <li>Continue kung saan ka tumigil, sa kahit anong device</li>
-          <li>Take the GFX Diagnostic para malaman ang level mo</li>
-        </ul>
-        <Link href="/signup" className={cn(buttonVariants({ variant: "default" }), "h-12 w-full text-base")}>
-          Create free account →
-        </Link>
-        <Link href="/login" className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full")}>
-          May account ka na? Log in
-        </Link>
-        <Link href="/start" className="inline-flex min-h-11 items-center justify-center text-sm underline">
-          O start muna sa Lesson 1, no sign-up needed
-        </Link>
-      </div>
-    );
-  }
+  // Linked only (requireLinked above), so the old logged-out "free account" screen is gone (ACCM-first gate §3).
+  if (!user) return null;
 
   void supabase.from("analytics_events").insert({ event_name: "competency_dashboard_viewed" });
 

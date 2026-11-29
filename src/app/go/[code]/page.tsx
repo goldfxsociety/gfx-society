@@ -28,7 +28,7 @@ export default async function GoPage({ params }: { params: Promise<{ code: strin
     <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
       <h1 className="text-2xl font-bold tracking-tight">Welcome to GFX Society</h1>
       <p className="text-sm text-muted-foreground">
-        Free gold trading education. Taking you to the Academy…
+        Gold trading education, step by step.
       </p>
       <Link href={target.href} className={`${buttonVariants({ variant: "default" })} min-h-11`}>
         Start learning →

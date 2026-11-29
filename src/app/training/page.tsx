@@ -16,18 +16,18 @@ import { Curriculum } from "@/components/members-home/curriculum";
 import { MembersNav } from "@/components/members-home/members-nav";
 import { ExplorerSeen, FlipBanner } from "@/components/members/flip-banner";
 import { GraceBanner } from "@/components/training/grace-banner";
-import { homeGold } from "@/lib/members/tier";
+import { homeGold, lockedRewritePath } from "@/lib/members/tier";
 import { getTier } from "@/lib/members/tier-server";
 
 export const metadata: Metadata = { title: "Training | GFX Trading System", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function TrainingPage() {
+export default async function TrainingPage({ searchParams }: { searchParams: Promise<{ linked?: string }> }) {
+  const justLinked = (await searchParams).linked === "1";
   const { loggedIn, membership, views } = await getAllCourseViews();
-  if (!loggedIn) redirect("/login?next=/training");
-  // Sprint 3 (explorer-linked-tiers-spec §2.1): confirmed Explorers land here too. Unconfirmed -> join door copy.
+  // ACCM-first gate (spec §1, §2 F): Linked only. Backup for the proxy rewrite to /locked.
+  if (membership === "none") redirect(lockedRewritePath("/training"));
   const t = await getTier({ loggedIn, membership });
-  if (t.tier === "guest") redirect("/system/join");
   const explorer = t.tier === "explorer";
 
   const supabase = await createClient();
@@ -102,6 +102,9 @@ export default async function TrainingPage() {
           )}
           {!explorer && <p className="text-sm text-muted-foreground" data-testid="linked-status">{H.linkedStatus}</p>}
         </header>
+        {justLinked && (
+          <p role="status" className="text-sm" data-testid="linked-now">{H.linkedNow}</p>
+        )}
         {explorer ? <ExplorerSeen /> : <FlipBanner text={H.flipBanner} />}
         {membership === "grace" && <GraceBanner />}
 

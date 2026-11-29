@@ -15,7 +15,7 @@ registerHooks({
 });
 
 const AR = await import("../src/lib/members/access-request.ts");
-const { memberNext, joinPath, joinLoginPath, joinSignupPath, MEMBERS_HOME, JOIN_LOGIN_PATH } = await import("../src/lib/members/routes.ts");
+const { memberNext, joinPath, joinLoginPath, joinSignupPath, linkedLanding, MEMBERS_HOME, JOIN_LOGIN_PATH } = await import("../src/lib/members/routes.ts");
 const { REQUEST_COPY, REQUEST_COPY_EN, TRANSFER_COPY, TRANSFER_COPY_EN, TRANSFER_TEMPLATE, TRANSFER_TEMPLATE_TEXT, JOIN_SYSTEM_CTA, REQUEST_CONSENT_VERSION } =
   await import("../src/content/access-request.ts");
 
@@ -42,7 +42,13 @@ await t("joinPath / joinLoginPath / joinSignupPath carry next; default equals th
 });
 await t("join action + page use the safe next helpers; consent remembered via my_join_state", async () => {
   const a = read("src/app/system/join/actions.ts");
-  assert.match(a, /redirect\(memberNext\(next\)\)/);
+  // ACCM-first gate §2 E: match -> F (/training?linked=1) or the safe deep link; no_match never redirects into lessons.
+  assert.equal(a.match(/redirect\(linkedLanding\(next\)\)/g)?.length, 2);
+  assert.doesNotMatch(a, /no_match"[^\n]*redirect|isGoldResetPath/);
+  assert.equal(linkedLanding(""), "/training?linked=1");
+  assert.equal(linkedLanding("/academy"), "/training?linked=1");
+  assert.equal(linkedLanding("/academy/foundations/x"), "/academy/foundations/x");
+  assert.equal(linkedLanding("https://evil.test"), "/training?linked=1");
   // Login comes back to the same door (PH or EN); join_base is whitelisted by joinBaseFrom.
   assert.equal(a.match(/redirect\(joinLoginPath\(next, joinBaseFrom\(formData\.get\("join_base"\)\)\)\)/g)?.length, 2);
   assert.match(a, /rpc\("my_join_state"\)/);
@@ -170,12 +176,17 @@ await t("J4 mailto href exact and decodes to the same template", async () => {
   assert.equal(u.searchParams.get("subject"), TRANSFER_TEMPLATE.subject);
   assert.equal(u.searchParams.get("body"), TRANSFER_TEMPLATE.body);
 });
-await t("J4 UI: inline expander (aria-expanded), Copy + mailto outline, aria-live Copied, no second-account CTA", async () => {
+await t("J4 UI: expander (aria-expanded) or always open (expanded); Copy + mailto outline unless goldMailto; aria-live Copied", async () => {
   const j = read("src/app/system/join/transfer-help.tsx");
   assert.match(j, /aria-expanded=\{open\}/);
+  assert.match(j, /const open = expanded \|\| toggled;/);
+  assert.match(j, /\{!expanded && \(\s*<button/, "expanded: no toggle");
   assert.match(j, /aria-live="polite"/);
   assert.equal(j.match(/variant: "outline"/g)?.length, 2);
-  assert.ok(!/variant: "default"|<Button\b/.test(j), "nothing gold");
+  assert.equal(j.match(/variant: "default"/g)?.length, 1, "gold mailto only behind goldMailto");
+  assert.match(j, /\{goldMailto && \(\s*<a href=\{TPL\.mailto\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\)/);
+  assert.match(j, /\{!goldMailto && \(\s*<a href=\{TPL\.mailto\} className=\{cn\(buttonVariants\(\{ variant: "outline" \}\)/);
+  assert.ok(!/<Button\b/.test(j));
   assert.ok(!/accmHref|AccmLink|cents account|Open ACCM/i.test(j), "no account-opening CTA");
   assert.match(j, /T\.clause54/); assert.match(j, /T\.timing/);
 });
@@ -225,7 +236,10 @@ await t("request form: hidden when logged out (page has no form), 16px inputs, l
   assert.match(f, /aria-describedby=\{consentErr \? "ar-consent-err" : undefined\}/);
   assert.match(f, /aria-expanded=\{formOpen\}/);
   assert.match(f, /\{ACCM_CONFIRM_MAIL_LIVE && \(/, "ACCM email field only when the mailer is live");
-  assert.match(f, /showVerify = !\(noMatch && \(formOpen \|\| active \|\| submitted\)\)/, "verify gold hidden once the request form is open");
+  assert.match(f, /showForm = noMatch && !submitted && \(formOpen \|\| !active\)/, "no_match opens the request form right away (spec §2 E)");
+  assert.match(f, /showVerify = !\(noMatch && \(showForm \|\| active \|\| submitted\)\)/, "verify gold hidden once the request form is open");
+  assert.match(f, /<TransferHelp lang=\{lang\} expanded \/>/, "Transfer visible (expanded) on no_match, outline mailto");
+  assert.match(f, /\{submitted \? \(\s*<UuDiscordMutedLink page="join"/, "submitted: muted Discord link");
   assert.ok(!/IB_DISCLOSURE|Partner broker/.test(f), "no partner line inside the form (page footer has it once)");
   assert.equal(page.match(/SYSTEM_COPY\.risk/g)?.length, 1);
 });
@@ -233,28 +247,32 @@ await t("request form: hidden when logged out (page has no form), 16px inputs, l
 // ---- /accm + /broker (PH + EN share one layout each, simplicity spec v2): one gold CTA "Join the Trading System" ----
 const { ACCM_COPY, ACCM_COPY_EN } = await import("../src/content/accm-guide.ts");
 const { BROKER_COPY, BROKER_COPY_EN } = await import("../src/content/broker-guide.ts");
-for (const [file, extra] of [["src/app/accm/accm-guide.tsx", "src/app/accm/accm-self-check.tsx"], ["src/app/broker/broker-guide.tsx", null]]) {
+{
+  const file = "src/app/broker/broker-guide.tsx";
   await t(`${file}: exactly one gold CTA -> the join door; account buttons outline; disclosures kept`, async () => {
-    const src = read(file) + (extra ? read(extra) : "");
+    const src = read(file);
     assert.equal(src.match(/variant: "default"/g)?.length, 1, "one gold");
     assert.match(src, /<Link href=\{c\.joinHref\} className=\{cn\(buttonVariants\(\{ variant: "default" \}\), "h-11 w-full"\)\}>\s*\{JOIN_SYSTEM_CTA\}/);
-    if (file.includes("accm")) assert.match(src, /DiscordApplyLink page="accm" lang=\{lang\} className=\{cn\(buttonVariants\(\{ variant: "outline" \}\)/);
-    else assert.ok(!src.includes("DiscordApplyLink"), "/broker: Discord helper dropped (spec §3)");
+    assert.ok(!src.includes("DiscordApplyLink"), "/broker: Discord helper dropped (spec §3)");
     assert.match(src, /\{join\.intro\}[\s\S]*\{underCta\}/);
-    assert.ok(!/\bVIP\b|\bPDE\b/.test(src)); // existing FAQ/self-check negations ("walang guaranteed profit") are disclaimers
+    assert.ok(!/\bVIP\b|\bPDE\b/.test(src));
   });
 }
-await t("join doors: PH copy -> /system/join, EN copy -> /en/system/join", async () => {
-  assert.equal(ACCM_COPY.joinHref, "/system/join"); assert.equal(BROKER_COPY.joinHref, "/system/join");
-  assert.equal(ACCM_COPY_EN.joinHref, "/en/system/join"); assert.equal(BROKER_COPY_EN.joinHref, "/en/system/join");
+await t("join doors: /accm 'Meron na' + 'Tapos na' go to Verify with next=/academy (PH + EN); /broker unchanged", async () => {
+  assert.equal(ACCM_COPY.joinHref, "/system/join?next=%2Facademy"); assert.equal(BROKER_COPY.joinHref, "/system/join");
+  assert.equal(ACCM_COPY_EN.joinHref, "/en/system/join?next=%2Facademy"); assert.equal(BROKER_COPY_EN.joinHref, "/en/system/join");
 });
-await t("/accm: heading + coming-soon fallback; self-check button outline with disclosure", async () => {
-  assert.equal(ACCM_COPY.s3, "3. Pagka-register: join the Trading System");
-  assert.equal(ACCM_COPY.discordSoon, "Discord: coming soon.");
-  assert.match(read("src/app/accm/accm-guide.tsx"), /\{c\.discordSoon\}/);
-  const s = read("src/app/accm/accm-self-check.tsx");
-  assert.match(s, /variant: "outline" \}\), "h-12 flex-1 text-base"/);
-  assert.match(s, /Open cents account →/); assert.match(s, /\{disclosure\}/);
+await t("/accm (AC3/AC4): one gold per step; fork gold -> ?step=register; register gold = AccmLink, no checkbox; liveUrl null fallback", async () => {
+  const g = read("src/app/accm/accm-guide.tsx");
+  assert.equal(g.match(/className=\{gold\}/g)?.length, 2, "fork gold + register gold (exclusive steps)");
+  assert.match(g, /<Link href=\{`\$\{c\.path\}\?step=register`\} className=\{gold\}>\{c\.fork\.register\}<\/Link>/);
+  assert.match(g, /<Link href=\{c\.joinHref\} className=\{outline\}>\{c\.fork\.have\}<\/Link>/);
+  assert.match(g, /<AccmLink href=\{liveUrl\} className=\{gold\}>\{r\.cta\}<\/AccmLink>\s*\) : \(\s*<p[^>]*>\{r\.unavailable\}/);
+  assert.match(g, /<TransferHelp lang=\{lang\} expanded goldMailto \/>/, "transfer step: mailto is that step's one gold");
+  assert.ok(!/type="checkbox"|AccmSelfCheck|disabled=/.test(g + read("src/app/accm/code-chip.tsx")), "no 5-tick self-check gate");
+  assert.ok(!/href="\/academy|academyHref/.test(g), "no /academy link on /accm");
+  assert.equal(ACCM_COPY.register.noDeposit, "Walang minimum deposit para ma-verify sa GFX.");
+  assert.equal(ACCM_COPY_EN.register.noDeposit, "No minimum deposit to get verified with GFX.");
 });
 await t("/broker: account CTA outline with IbDisclosureShort right under it", async () => {
   const p = read("src/app/broker/broker-guide.tsx");

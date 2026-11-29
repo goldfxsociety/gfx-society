@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { createClient } from "@/lib/supabase/server";
@@ -7,6 +8,7 @@ import { buildLearningContext, type LearningLesson } from "@/lib/competency/buil
 import { recommendStartingPoint, type Recommendation } from "@/lib/diagnostic/recommendation";
 import { stageLabelFor } from "@/lib/competency/stage-labels";
 import { ContinueLearningLink } from "@/components/dashboard/continue-learning-link";
+import { requireLinked } from "@/lib/members/membership";
 
 // On a true first visit (zero completions), the "continue" reason would
 // otherwise read as if the learner were resuming something — swap in a
@@ -54,7 +56,11 @@ function previewUpcoming(
   return upcoming;
 }
 
+// ACCM-first gate (spec §1 SEO): Linked-only, noindex.
+export const metadata: Metadata = { title: "Learning path", robots: { index: false, follow: false } };
+
 export default async function LearningPathPage() {
+  await requireLinked("/learning"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
   const {
     data: { user },

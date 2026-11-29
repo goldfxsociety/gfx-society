@@ -60,7 +60,7 @@ Optional ito. Kung mag-a-apply ka for the **members-only role** sa Universe Unli
 Questions or requests: **goldfx.society@gmail.com**, subject "Privacy Request".
 
 ### Members area verification (GFX Trading System)
-Optional ito. Members-only ang GFX Trading System, para sa mga ACCM client na naka-register sa ilalim ng Introducing Broker (IB) line ng GFX Society. Partner broker ng GFX ang ACCM. Optional ang ACCM, at bukas pa rin sa lahat ang free Academy lessons.
+Optional ito. Members-only ang GFX Trading System, para sa mga ACCM client na naka-register sa ilalim ng Introducing Broker (IB) line ng GFX Society. Partner broker ng GFX ang ACCM. Para sa members na naka-register sa ACCM sa link namin ang Academy.
 
 - **How login works:** mag-log in ka gamit ang normal Academy account mo (email + password) sa /login. Kailangang confirmed ang email ng account mo (via the confirmation link na pinadala sa signup). Pagka-log in, sa /system/join ti-tick mo ang email-check consent box, at chine-check namin kung ang confirmed email ng account mo ay nasa private list namin ng ACCM accounts (naka-register sa IB line namin). Walang code o email na pinapadala para sa check na ito, at ikaw lang ang makakakita ng sarili mong result. Every time you open the members area, chine-check ulit namin kung nasa list pa ang email ng account mo.
 - **What we check:** email mo lang, ikinukumpara sa list. Hindi namin hinihingi ang ACCM password, account number o balance mo.

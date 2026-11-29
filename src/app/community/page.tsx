@@ -8,7 +8,7 @@ import { JOIN_SYSTEM_CTA } from "@/content/access-request";
 import { MEMBERS_ONLY_HINT } from "@/content/members-gate";
 
 const DESC =
-  "Ang GFX community: aral muna sa libreng Academy, then join the Trading System. Start small, max 1% risk, laging may stop loss.";
+  "Ang GFX community: mag-register o mag-transfer sa GFX, tapos i-verify para sa Academy at Trading System. Start small, max 1% risk, laging may stop loss.";
 
 export const metadata: Metadata = {
   title: "Community",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 
-// Simplicity spec v2 (Ben, decision 1): gold = Join the Trading System; Academy is outline. No Discord-first step.
+// Simplicity spec v2 (Ben, decision 1): gold = Join the Trading System. ACCM-first gate: no Academy link (locked).
 export default function CommunityPage() {
   return (
     <div lang="fil" className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
@@ -28,7 +28,7 @@ export default function CommunityPage() {
         </span>
         <h1 className="text-2xl font-bold tracking-tight">Ang GFX community</h1>
         <p className="text-sm text-muted-foreground">
-          Join the Trading System after you learn the basics. Libre pa rin ang Academy.
+          Para sa members ang Academy at Trading System: mag-register o i-transfer ang account mo sa GFX, tapos i-verify.
         </p>
       </div>
 
@@ -46,9 +46,6 @@ export default function CommunityPage() {
         <p className="text-xs text-muted-foreground" data-testid="members-only-hint">{MEMBERS_ONLY_HINT}</p>
         <Link href="/system/join" className={cn(buttonVariants({ variant: "default" }), "h-11 w-full")}>
           {JOIN_SYSTEM_CTA}
-        </Link>
-        <Link href="/academy" className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full")}>
-          Bumalik sa Academy
         </Link>
         <p className="text-xs text-muted-foreground">{IB_DISCLOSURE_TEXT}</p>
         <p className="text-xs text-muted-foreground" data-testid="risk-line">{RISK_LINE}</p>

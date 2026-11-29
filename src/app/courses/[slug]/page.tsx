@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 import { ME } from "@/config/members-home";
@@ -14,15 +14,14 @@ import { MembersFooter } from "@/components/training/members-footer";
 import { RefundLine } from "@/components/training/refund-line";
 import { Curriculum } from "@/components/members-home/curriculum";
 import { MembersNav } from "@/components/members-home/members-nav";
-import { joinPath } from "@/lib/members/routes";
-import { isExplorerCourse } from "@/lib/members/tier";
+import { lockedRewritePath } from "@/lib/members/tier";
 import { getTier } from "@/lib/members/tier-server";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: `${findCatalog(slug)?.title ?? "Course"} | GFX Trading System` };
+  return { title: `${findCatalog(slug)?.title ?? "Course"} | GFX Trading System`, robots: { index: false, follow: false } };
 }
 
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,12 +30,14 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   if (!catalog) notFound();
   const { loggedIn, membership } = await getMembership();
   const [v, t] = await Promise.all([getCourseView(catalog, membership), getTier({ loggedIn, membership })]);
+  // ACCM-first gate backup (proxy rewrites to /locked first). S8: a removed member keeps a bought course.
+  if (membership === "none" && v.state !== "owned") redirect(lockedRewritePath(`/courses/${slug}`));
   const paid = v.pricePhp > 0;
   const gold = cn(buttonVariants({ variant: "default" }), "h-auto min-h-11 w-full max-w-full whitespace-normal break-words py-2 text-center");
   const secondary = cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full whitespace-normal py-2 text-center");
   const action = resolveContinue(v.lessons, v.capstone);
   const next = action.kind === "lesson" ? action.lesson : undefined;
-  const member = showMembersNav(membership, t.tier === "explorer");
+  const member = showMembersNav(membership);
   const canLearn = v.state === "owned" || v.state === "free_new" || v.state === "free_progress" || v.state === "free_done";
 
   const page = (
@@ -107,18 +108,15 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </section>
 
       <section className="flex flex-col gap-2">
-        {/* Gold Reset is free for a confirmed Explorer; paid = Link, never Buy. Logged out / unconfirmed still use the join door. */}
-        {v.state === "verify" && isExplorerCourse(slug) && (
-          <Link href={joinPath(`/courses/${slug}`)} className={gold}>{ME.heroEmpty}</Link>
-        )}
-        {v.state === "verify" && !isExplorerCourse(slug) && t.tier === "explorer" && (
+        {/* Paid = Link, never Buy. Logged out / unconfirmed use the join door. */}
+        {v.state === "verify" && t.tier === "explorer" && (
           <>
             <p className="text-sm text-muted-foreground">{ME.lockedExplorer}</p>
             <Link href="/system/join" className={secondary}>{ME.home.linkCta}</Link>
           </>
         )}
         {/* Amendment v1.2 (1): logged out / unconfirmed keep main's copy and sign-in path (no ACCM mention). */}
-        {v.state === "verify" && !isExplorerCourse(slug) && t.tier !== "explorer" && (
+        {v.state === "verify" && t.tier !== "explorer" && (
           <>
             <p className="text-sm text-muted-foreground">{ME.membersOnlyCourse}</p>
             <Link href="/system/join" className={gold}>{ME.verifyCta}</Link>

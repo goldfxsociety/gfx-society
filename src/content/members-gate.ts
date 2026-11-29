@@ -17,7 +17,7 @@ export const SYSTEM_COPY = {
     { title: "Community", body: "Magtanong, mag-share ng natutunan, at matuto kasama ng ibang members." },
   ],
   underCta:
-    "Members-only ito para sa mga registered sa ACCM sa ilalim ng IB line ng GFX. Bukas sa lahat ang free Academy lessons.",
+    "Members-only ito para sa mga registered sa ACCM sa ilalim ng IB line ng GFX.", // ACCM-first gate: "free Academy" dropped
   risk: "Max 1% risk per trade. Education lang, not financial advice.",
 } as const;
 
@@ -31,7 +31,7 @@ export const MEMBERS_ONLY_HINT = "Members-only ang Trading System.";
 export const MEMBERS_CONSENT_VERSION = "join-v2";
 
 export const JOIN_COPY = {
-  title: "Join the Trading System", // simplicity spec v2 §3 / App. C (12 Nov)
+  title: "I-verify ang account mo", // ACCM-first gate spec v2 §2 E
   intro: "Mag-verify para ma-access ang courses, market breakdowns, at community.", // Addendum A
   // Logged out (Academy login reuse, 11 Nov). No email field, no allowlist check before login.
   loggedOutBody:
@@ -40,7 +40,7 @@ export const JOIN_COPY = {
   loggedOutIntro: "Log in with your Academy account para ma-verify ang membership mo.",
   loginCta: "Log in with your Academy account", // Design approved 11 Nov
   signupPrompt: "Wala ka pang account?", // simplicity spec App. C (12 Nov)
-  signupLink: "Create a free account", // Design approved 11 Nov
+  signupLink: "Create an account", // ACCM-first gate spec v2 §2 E: drop "free"
   // Logged in, not yet a member.
   loggedInBody: "Isang step na lang: i-tick ang email check sa ibaba para ma-verify ang membership mo.", // Design approved 11 Nov
   // Consent text unchanged from the reviewed version (MEMBERS_CONSENT_VERSION stays "join-v2").
@@ -50,15 +50,13 @@ export const JOIN_COPY = {
   consentCheckbox: "Pumapayag ako sa email check na ito.",
   privacyLink: "Privacy Policy",
   submit: "I-link ang ACCM account mo", // Sprint 3 (explorer-linked-tiers-spec §3): join gold when they came to link
-  /** Sprint 3: consent submit when `next` is Gold Reset, and the outline after no_match / pending (spec §2.2, §3). */
-  continueGoldReset: "Ituloy ang Gold Reset",
-  academyLink: "Ituloy ang free Academy lessons", // existing string
   accmLink: "Tungkol sa ACCM", // [Builder] (tertiary link, no disclosure line per D3)
   helpSummary: "May problema?", // simplicity spec §2 / App. C: muted help grouped under one expander
   consentRequired: "I-tick muna ang consent box para ma-check namin ang email mo.", // existing
-  notVerified:
-    "Hindi pa namin ma-verify ang membership mo. Members-only ito para sa mga ACCM client na naka-register sa ilalim ng GFX. Kung sa tingin mo mali ito, mag-email sa goldfx.society@gmail.com.", // Design review 2 Nov (no_match)
-  notVerifiedAcademyLink: "Bumalik sa free Academy lessons", // Design review 2 Nov
+  /** no_match: neutral, identical for "not on the list" and "pending import" (ACCM-first gate spec v2 §2 E, AC9). */
+  notVerified: "Iche-check pa namin. I-submit ang request para ma-review.",
+  /** E no-match: muted link to /accm?step=register. */
+  registerLink: "Wala pang account? Mag-register →",
   unverifiedEmail:
     "I-confirm muna ang email ng Academy account mo. Check your inbox (pati Spam o Promotions) para sa confirmation link, tapos subukan ulit.", // Design approved 11 Nov
   rateLimited: "Medyo marami nang tries. Please wait about an hour, tapos subukan ulit.", // Design approved 11 Nov (claim limit 5 per rolling hour)
@@ -77,7 +75,7 @@ export const MEMBERS_COPY = {
  * were already English in PH and are reused verbatim (submit is Taglish in PH since Sprint 3). Same keys as JOIN_COPY so the same components render either.
  */
 export const JOIN_COPY_EN = {
-  title: "Join the Trading System",
+  title: "Verify your account",
   intro: "Verify to access the courses, market breakdowns, and community.",
   loggedOutIntro: "Log in with your Academy account to verify your membership.",
   loggedOutBody: "Log in first with your Academy account. After you log in, tick the email check to verify your membership.",
@@ -91,14 +89,11 @@ export const JOIN_COPY_EN = {
   consentCheckbox: "I agree to this email check.",
   privacyLink: "Privacy Policy",
   submit: "Link your ACCM account",
-  continueGoldReset: "Continue Gold Reset",
-  academyLink: "Continue with the free Academy lessons",
   accmLink: "About ACCM",
   helpSummary: "Having trouble?",
   consentRequired: "Tick the consent box first so we can check your email.",
-  notVerified:
-    "We couldn't verify your membership yet. This is members-only for ACCM clients registered under GFX. If you think this is wrong, email goldfx.society@gmail.com.",
-  notVerifiedAcademyLink: "Back to the free Academy lessons",
+  notVerified: "We're still checking. Submit a request for review.",
+  registerLink: "No account yet? Register →",
   unverifiedEmail:
     "Confirm your Academy account email first. Check your inbox (including Spam or Promotions) for the confirmation link, then try again.",
   rateLimited: "Too many tries. Please wait about an hour, then try again.",
@@ -109,4 +104,4 @@ export type JoinCopy = Record<keyof typeof JOIN_COPY, string>;
 
 /** SYSTEM_COPY.underCta in English (simplicity spec Appendix H, meaning identical). */
 export const SYSTEM_UNDER_CTA_EN =
-  "This is members-only for people registered with ACCM under GFX's IB line. The free Academy lessons are open to everyone.";
+  "This is members-only for people registered with ACCM under GFX's IB line.";

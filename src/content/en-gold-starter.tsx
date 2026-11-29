@@ -4,12 +4,12 @@
 // RISK_LINE_EN, one NFA line in the Disclaimer). One mode only: the unused demo-first variant is removed.
 import type { Day } from "@/components/funnel/seven-day-checklist";
 
-export const TITLE = "Gold Basics Starter Kit (Free) | GoldFX Global";
+export const TITLE = "Gold Basics Starter Kit | GoldFX Global";
 export const DESCRIPTION =
-  "A free 5-step start to understanding gold (XAUUSD): the basics, cents accounts, stop losses and the 1% rule. Education only.";
+  "A 5-step start to understanding gold (XAUUSD): the basics, cents accounts, stop losses and the 1% rule. Education only.";
 
 export const HERO = {
-  eyebrow: "GoldFX Global · Free",
+  eyebrow: "GoldFX Global",
   h1: "Gold Basics Starter Kit",
   cta: "Start Day 1 →",
   micro: "About 20–30 minutes a day · Made for your phone",
@@ -111,7 +111,7 @@ export const RISK_LINE_EN =
 const BOX_CENTS = "Start small with a cents account: real money, but only small amounts you can afford to lose, always with a stop loss.";
 
 const FAQ_HOW_MUCH =
-  "To learn: nothing, the lessons are free. If you trade, start with a cents account and a small amount you can afford to lose (each broker has its own minimum deposit), max 1% risk per trade, always with a stop loss.";
+  "If you trade, start with a cents account and a small amount you can afford to lose (each broker has its own minimum deposit), max 1% risk per trade, always with a stop loss.";
 // The page's one "Education only, not financial advice" line. Keep byte-intact.
 export const DISCLAIMER =
   "Trading involves a real risk of loss. GoldFX Global is an education project of GFX Society. Education only, not financial advice. If you trade, start small (e.g. a cents account), max 1% risk per trade, always with a stop loss.";
@@ -134,11 +134,9 @@ export const BOX = {
   ],
 };
 export const FAQ = [
-  { q: "Is it really free?", a: "Yes. All the lessons and this checklist are free to read." },
-  { q: "Do I need to sign up?", a: "No, not to read. Sign-up is optional if you want to save your progress (the sign-up pages are in Taglish for now)." },
-  { q: "Where should I trade?", a: "Lesson 3 explains how cents accounts work, if you want to try small real money you can afford to lose. A free MT5 demo is optional, only to learn the buttons. You'll learn how to check a broker's licence yourself." },
+  { q: "Where should I trade?", a: "Lesson 3 explains how cents accounts work, if you want to try small real money you can afford to lose. An MT5 demo is optional, only to learn the buttons. You'll learn how to check a broker's licence yourself." },
   { q: "Will I make money?", a: "There's no guarantee. Trading carries a real risk of loss. The goal here is to learn a good process and risk management." },
   { q: "How much do I need to start?", a: FAQ_HOW_MUCH },
-  { q: "Is this available in my country?", a: "This page is education only and open to everyone. Trading rules are different in each country. Check your local law before you open any trading account." },
+  { q: "Is this available in my country?", a: "This page is education only. Trading rules are different in each country. Check your local law before you open any trading account." },
 ];
 export const PRIVACY = "We don't collect personal information on this page. Privacy questions:";

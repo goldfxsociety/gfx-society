@@ -1,9 +1,8 @@
-import { AccmGuide, accmMetadata } from "@/app/accm/accm-guide";
+import { AccmGuide, accmMetadata, accmStep } from "@/app/accm/accm-guide";
 import { ACCM_COPY_EN } from "@/content/accm-guide";
 
-export const revalidate = 3600;
 export const metadata = accmMetadata(ACCM_COPY_EN);
 
-export default function EnAccmPage() {
-  return <AccmGuide c={ACCM_COPY_EN} />;
+export default async function EnAccmPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+  return <AccmGuide c={ACCM_COPY_EN} step={accmStep((await searchParams).step)} />;
 }

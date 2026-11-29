@@ -9,8 +9,6 @@ import { SaveProgressPrompt } from "@/components/academy/save-progress-prompt";
 import { LessonContent } from "@/lib/academy/markdownish";
 import { Lesson1EndCard } from "@/components/funnel/lesson1-end-card";
 import { FIRST_LESSON_PATH } from "@/config/academy";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "cn";
 import { MarkCompleteButton } from "@/components/academy/mark-complete-button";
 import {
   ScenarioQuizBlock,
@@ -39,6 +37,7 @@ import {
 } from "@/components/lesson-engine/blocks/concept-intro-grid";
 
 import type { Metadata } from "next";
+import { requireLinked } from "@/lib/members/membership";
 
 export async function generateMetadata({
   params,
@@ -64,7 +63,7 @@ export async function generateMetadata({
   if (!lesson) return {};
   const url = `/academy/${levelSlug}/${lessonSlug}`;
   const description =
-    lesson.learning_objective ?? `Free GFX Academy lesson: ${lesson.title}`;
+    lesson.learning_objective ?? `GFX Academy lesson: ${lesson.title}`;
   return {
     title: `${lesson.title} — GFX Academy`,
     description,
@@ -79,6 +78,7 @@ export default async function LessonPage({
   params: Promise<{ levelSlug: string; lessonSlug: string }>;
 }) {
   const { levelSlug, lessonSlug } = await params;
+  await requireLinked(`/academy/${levelSlug}/${lessonSlug}`); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
 
   const [{ data: level }, userResult] = await Promise.all([

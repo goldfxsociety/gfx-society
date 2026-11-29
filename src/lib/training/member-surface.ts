@@ -31,11 +31,11 @@ export type SurfaceCard =
   | "sales_closed";
 
 /**
- * Home · Courses · Account for Linked (active / grace) and, since Sprint 3, for Explorers (signed in, confirmed email).
- * Logged-out and unconfirmed visitors keep the Academy tabs.
+ * Home · Courses · Account for Linked (active / grace) only. ACCM-first gate: Explorers keep the public tabs
+ * (their Home, /training, is the locked card).
  */
-export function showMembersNav(membership: SurfaceMembership, explorer = false): boolean {
-  return membership === "active" || membership === "grace" || explorer;
+export function showMembersNav(membership: SurfaceMembership): boolean {
+  return membership === "active" || membership === "grace";
 }
 
 export function memberCourseState(

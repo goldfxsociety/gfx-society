@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { joinPath } from "@/lib/members/routes";
+import { lockedRewritePath } from "@/lib/members/tier";
 
 export type Membership = "active" | "grace" | "none";
 
@@ -30,5 +31,15 @@ export async function requireMember(path: string): Promise<Exclude<Membership, "
   const { loggedIn, membership } = await getMembership();
   // /system/join sends logged-out visitors to /login and keeps `next` (spec §4.1).
   if (!loggedIn || membership === "none") redirect(joinPath(path));
+  return membership;
+}
+
+/**
+ * ACCM-first gate backup (spec §1): the proxy already rewrites non-Linked visitors to /locked; this page-level check
+ * covers anything the proxy missed (loading.tsx streams, so it can only redirect). Linked only.
+ */
+export async function requireLinked(path: string): Promise<Exclude<Membership, "none">> {
+  const { membership } = await getMembership();
+  if (membership === "none") redirect(lockedRewritePath(path));
   return membership;
 }

@@ -11,20 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { requireLinked } from "@/lib/members/membership";
 
-export const metadata: Metadata = {
-  title: "GFX Academy — Free Gold Trading Course",
-  description: "Free, beginner-friendly gold (XAUUSD) trading lessons para sa mga Pinoy: basics, risk management, at paano mag-start small. Education only.",
-  alternates: { canonical: "/academy" },
-  openGraph: { title: "GFX Academy — Free Gold Trading Course", description: "Free, beginner-friendly gold (XAUUSD) trading lessons para sa mga Pinoy: basics, risk management, at paano mag-start small. Education only.", url: "/academy", images: ["/opengraph-image"] },
-};
-
+// ACCM-first gate (spec §1, §3): Linked-only; noindex (robots via src/app/academy/layout.tsx), no free-offer meta.
+export const metadata: Metadata = { title: "GFX Academy" };
 
 export default async function AcademyPage() {
+  await requireLinked("/academy"); // ACCM-first gate backup (proxy rewrites to /locked first)
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   const { data: levels } = await supabase
     .from("levels")
     .select("id, slug, title, description, order_index, lessons(count)")
@@ -45,7 +39,7 @@ export default async function AcademyPage() {
       {/* One "Start here" door; Starter Kit folded under it (UX audit #10). */}
       <div className="flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/10 p-4">
         <p className="text-base font-semibold">New here? Start here.</p>
-        <p className="text-sm text-muted-foreground">Your first steps, no signup needed.</p>
+        <p className="text-sm text-muted-foreground">Your first steps.</p>
         <Link href="/start" className={cn(buttonVariants({ variant: "outline" }), "h-12 w-full text-base")}>
           Start here →
         </Link>
@@ -58,7 +52,7 @@ export default async function AcademyPage() {
         href="/diagnostic"
         className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full whitespace-normal py-2 text-sm")}
       >
-        {user ? "Already know the basics? Take the GFX Diagnostic" : "Already know the basics? GFX Diagnostic (free account)"}
+        Already know the basics? Take the GFX Diagnostic
       </Link>
 
       <div className="flex flex-col gap-3">

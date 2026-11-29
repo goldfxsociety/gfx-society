@@ -1,7 +1,7 @@
 # GFX Society Introducing Broker (IB) Disclosure
-Last updated: 22 Nov 2026
+Last updated: 30 Nov 2026
 
-**Taglish summary:** Ang founder ng GFX ay IB affiliate ng ACCM. Kapag nag-open ka ng account o nag-trade gamit ang link namin, pwedeng makatanggap ang GFX ng commission o rebate mula sa broker (tingnan ang "2. How we get paid"). Hindi ka obligado mag-trade. Libre pa rin ang Academy.
+**Taglish summary:** Ang founder ng GFX ay IB affiliate ng ACCM. Kapag nag-open ka ng account o nag-trade gamit ang link namin, pwedeng makatanggap ang GFX ng commission o rebate mula sa broker (tingnan ang "2. How we get paid"). Hindi ka obligado mag-trade. Para sa members na naka-register sa ACCM sa link namin ang Academy.
 
 ## Short disclosure (next to every broker link or button)
 > Partner broker ng GFX ang ACCM. (EN: ACCM is GFX's partner broker.)
@@ -17,7 +17,7 @@ The commission is explained once, in "2. How we get paid" below.
 
 **4. Broker status.** GFX does not vouch for any broker's licensing, solvency, or execution quality. Check the broker's licensing for your country, and which legal entity you are signing up with, before opening an account or depositing.
 
-**5. Your choice.** You are never required to use our links or a partner broker to access GFX education. The Universe Unlimited Discord is a partner community for members who registered with ACCM through our link. Our education content is not changed by these relationships.
+**5. Your choice.** GFX Academy, Gold Reset, and the Trading System are for members registered with ACCM through our link. You are never required to deposit to be a member. The Universe Unlimited Discord is a partner community for those members.
 
 **6. Data.** We do not give your personal data to brokers unless you separately consent. A broker may tell us that an account was opened through our link, for example an account or client ID and trading volume, so that rebates can be calculated.
 
