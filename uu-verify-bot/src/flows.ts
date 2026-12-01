@@ -9,17 +9,21 @@ import {
   CID,
   deferEphemeral,
   ephemeral,
+  ephemeralUpdate,
   firstValue,
   freeModal,
+  GFX_LINE_SLUG,
   ibModal,
+  linePicker,
   MAX_LINES_IN_SELECT,
   modalValue,
   NO_MENTIONS,
+  type LinePickKind,
   SELECT_MAX,
   vipModal,
 } from "./payloads";
 import { inReverifyWindow } from "./time";
-import type { AppFlag, Attachment, Interaction, Tier, WaitCtx } from "./types";
+import type { AppFlag, Attachment, IbLine, Interaction, Tier, WaitCtx } from "./types";
 
 export const ACCM_USER_ID = /^\d{6}$/;
 export const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
@@ -29,13 +33,12 @@ export function staleClient(): unknown {
   return ephemeral(MSG.staleClient);
 }
 
-async function loadLineModal(i: Interaction, deps: Deps, fixedLineId: number | null, tooManyMsg: string) {
+async function loadLineModal(i: Interaction, deps: Deps, fixedLineId: number | null) {
   const { cfg, db } = deps;
   if (i.channel_id !== cfg.verifyChannelId) return { error: ephemeral(MSG.wrongChannel(cfg.verifyChannelId)) };
   const userId = i.member!.user!.id;
   if (await db.pendingFor(userId)) return { error: ephemeral(MSG.pending) };
   const lines = await db.activeLines();
-  if (!fixedLineId && lines.length > MAX_LINES_IN_SELECT) return { error: ephemeral(tooManyMsg) };
   if (fixedLineId && !lines.some((l) => l.id === fixedLineId)) return { error: ephemeral(MSG.lineGone) };
   const member = await db.getMember(userId);
   return {
@@ -49,21 +52,28 @@ async function loadLineModal(i: Interaction, deps: Deps, fixedLineId: number | n
   };
 }
 
+function maybeLinePicker(loaded: { fixedLineId?: number | null; lines: IbLine[]; defaultLineId: number | null }, kind: LinePickKind, limit: number) {
+  if (!loaded.fixedLineId && loaded.lines.length > limit) {
+    return linePicker({ kind, lines: loaded.lines, page: 0, defaultLineId: loaded.defaultLineId });
+  }
+  return null;
+}
+
 /** Free access button (or /verify-free with a chosen IB). */
 export async function openFree(i: Interaction, deps: Deps, fixedLineId: number | null = null): Promise<unknown> {
-  const loaded = await loadLineModal(i, deps, fixedLineId, MSG.tooManyLinesFree);
+  const loaded = await loadLineModal(i, deps, fixedLineId);
   if ("error" in loaded) return loaded.error;
   if (loaded.tier !== "unverified") return ephemeral(MSG.alreadyFree);
-  return freeModal(loaded);
+  return maybeLinePicker(loaded, "free", MAX_LINES_IN_SELECT) ?? freeModal(loaded);
 }
 
 /** VIP application button (or /verify-vip with a chosen IB). */
 export async function openVip(i: Interaction, deps: Deps, fixedLineId: number | null = null): Promise<unknown> {
-  const loaded = await loadLineModal(i, deps, fixedLineId, MSG.tooManyLinesVip);
+  const loaded = await loadLineModal(i, deps, fixedLineId);
   if ("error" in loaded) return loaded.error;
   if (loaded.tier === "unverified") return ephemeral(MSG.freeFirst);
   if (loaded.tier === "vip" && !inReverifyWindow(deps.now())) return ephemeral(MSG.alreadyVip);
-  return vipModal(loaded);
+  return maybeLinePicker(loaded, "vip", MAX_LINES_IN_SELECT) ?? vipModal(loaded);
 }
 
 /** Black Mamba button (or /verify-bm). Routes to the existing referring IB on submit. */
@@ -87,12 +97,47 @@ export async function openIb(i: Interaction, deps: Deps, fixedLineId: number | n
   if (await db.pendingFor(userId)) return ephemeral(MSG.pending);
   if (await db.activeLineByUser(userId)) return ephemeral(MSG.alreadyIb);
   const lines = await db.activeLines();
-  if (!fixedLineId && lines.length > SELECT_MAX) return ephemeral(MSG.tooManyLinesIb);
   if (fixedLineId && !lines.some((l) => l.id === fixedLineId)) return ephemeral(MSG.lineGone);
   const tier = tierFromRoles(i.member?.roles, cfg);
   // Client to sub-IB (spec §6): their current referring IB is the upline, pre-selected.
   const member = tier === "unverified" ? null : await db.getMember(userId);
-  return ibModal({ lines, defaultLineId: member?.referring_ib_line_id ?? null, fixedLineId });
+  const defaultLineId = member?.referring_ib_line_id ?? null;
+  if (!fixedLineId && lines.length > SELECT_MAX) return linePicker({ kind: "ib", lines, page: 0, defaultLineId });
+  return ibModal({ lines, defaultLineId, fixedLineId });
+}
+
+/** Follow-up from the ephemeral IB picker: Ben / transfer / paged select, then the application modal. */
+export async function onLinePick(
+  i: Interaction,
+  deps: Deps,
+  ctx: WaitCtx,
+  picked: { action: "ben" | "xfer" | "sel" | "pg"; kind: LinePickKind; page?: number },
+): Promise<unknown> {
+  const { cfg, db } = deps;
+  if (i.channel_id !== cfg.verifyChannelId) return ephemeral(MSG.wrongChannel(cfg.verifyChannelId));
+  if (picked.action === "xfer") {
+    if (picked.kind === "ib") return ephemeral(MSG.error);
+    ctx.waitUntil(recordTransfer(i, deps, null, picked.kind));
+    return ephemeralUpdate(SPEC_TRANSFER);
+  }
+  const lines = await db.activeLines();
+  if (picked.action === "pg") {
+    const pages = Math.max(1, Math.ceil(lines.length / SELECT_MAX));
+    const page = Math.min(Math.max(picked.page ?? 0, 0), pages - 1);
+    const member = await db.getMember(i.member!.user!.id);
+    return linePicker({ kind: picked.kind, lines, page, defaultLineId: member?.referring_ib_line_id ?? null }, "update");
+  }
+  let lineId: number | null = null;
+  if (picked.action === "ben") {
+    lineId = lines.find((l) => l.slug === GFX_LINE_SLUG)?.id ?? null;
+  } else {
+    const raw = i.data?.values?.[0] ?? "";
+    if (/^\d{1,10}$/.test(raw)) lineId = Number(raw);
+  }
+  if (lineId === null) return ephemeral(picked.action === "ben" ? MSG.lineGone : MSG.pickLine);
+  if (picked.kind === "ib") return openIb(i, deps, lineId);
+  if (picked.kind === "vip") return openVip(i, deps, lineId);
+  return openFree(i, deps, lineId);
 }
 
 const fixedFrom = (customId: string | undefined, base: string): number | null => {

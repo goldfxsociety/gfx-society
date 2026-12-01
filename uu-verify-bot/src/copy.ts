@@ -121,6 +121,10 @@ export const BTN_VIP = "💎 VIP application";
 export const BTN_BM = "🐍 Black Mamba";
 export const BTN_IB = "🤝 IB ako";
 export const BTN_START = "❓ Saan ako magsisimula?";
+export const BTN_LINE_BEN = "Line ni Ben";
+export const BTN_LINE_XFER = "Wala sa list / ibang IB";
+export const BTN_LINE_PREV = "← Dati";
+export const BTN_LINE_NEXT = "Susunod →";
 
 // ── Dropdown ────────────────────────────────────────────────────────────────
 export const TRANSFER_OPTION_LABEL = "Wala sa list / ibang IB (not under Coach Mike)";
@@ -254,10 +258,9 @@ export const MSG = {
   badFile: (mb: number) => `PNG, JPG o WEBP lang, hanggang ${mb} MB. Subukan ulit.`,
   pickLine: "Piliin ang IB mo sa dropdown. Subukan ulit.",
   lineGone: "Hindi na available ang IB na pinili mo. Subukan ulit.",
-  tooManyLinesClient: "Marami nang IB sa list. I-type ang /verify-free o /verify-vip at hanapin ang IB mo.",
-  tooManyLinesFree: "Marami nang IB sa list. I-type ang /verify-free at hanapin ang IB mo.",
-  tooManyLinesVip: "Marami nang IB sa list. I-type ang /verify-vip at hanapin ang IB mo.",
-  tooManyLinesIb: "Marami nang IB sa list. I-type ang /verify-ib at hanapin ang upline mo.",
+  linePickerPrompt: "Marami ang IB sa list. Piliin ang referring IB mo — hindi mo kailangang mag-type ng command.",
+  linePickerPromptIb: "Marami ang IB sa list. Piliin ang upline IB mo — hindi mo kailangang mag-type ng command.",
+  linePickerPlaceholder: "Pumili ng IB",
   alreadyIb: "May IB line ka na.",
   received: "Na-receive na ang application mo. Hintayin ang DM para sa result.",
   statusNone: "Wala ka pang application. Pumunta sa #verify.",

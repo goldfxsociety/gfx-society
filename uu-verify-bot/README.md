@@ -17,7 +17,7 @@ The architecture is the same as `discord-verify-bot/`:
   - FREE: User ID, IB dropdown, screenshot.
   - VIP ($50+): same, plus "above minimum" confirmation.
   - The dropdown shows display names only (+ "Upline: X"). Its last option is the transfer option ("Wala sa list / ibang IB").
-  - More than 24 lines → the member is pointed to `/verify-client` with autocomplete.
+  - More than 24 lines → an ephemeral picker (Line ni Ben, Wala sa list, and a paged dropdown). No slash command is required. `/verify-free` and `/verify-vip` with autocomplete remain as a search fallback.
 - **#verify → IB ako**
   - New Sub-IB under an upline line: ACCM IB email + upline dropdown (no screenshot).
   - The email is visible to Admins only, via the "Admin: View IB Email" button (logged as `email_viewed`).
