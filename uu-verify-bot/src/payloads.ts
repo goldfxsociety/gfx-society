@@ -3,10 +3,15 @@ import {
   BTN_BM,
   BTN_FREE,
   BTN_IB,
+  BTN_LINE_BEN,
+  BTN_LINE_NEXT,
+  BTN_LINE_PREV,
+  BTN_LINE_XFER,
   BTN_START,
   BTN_VIP,
   DENY_LABELS,
   MODAL,
+  MSG,
   PATH,
   PATH_OPTIONS,
   PATH_PROMPT,
@@ -26,6 +31,10 @@ export const CID = {
   ib: "uu:ib",
   start: "uu:start",
   startPick: "uu:start:pick",
+  linePickBen: "uu:lp:ben:", // + kind
+  linePickXfer: "uu:lp:xfer:", // + kind
+  linePickSel: "uu:lp:sel:", // + kind
+  linePickPage: "uu:lp:pg:", // + kind + :page
   clientSubmit: "uu:cs", // leftover in-flight Client ako modal
   freeSubmit: "uu:fs", // + optional ":{lineId}"
   vipSubmit: "uu:vs", // + optional ":{lineId}"
@@ -53,6 +62,9 @@ export const NO_MENTIONS = { parse: [] as string[] };
 export function ephemeral(content: string) {
   return { type: CallbackType.CHANNEL_MESSAGE_WITH_SOURCE, data: { content, flags: EPHEMERAL, allowed_mentions: NO_MENTIONS } };
 }
+export function ephemeralUpdate(content: string) {
+  return { type: CallbackType.UPDATE_MESSAGE, data: { content, components: [], allowed_mentions: NO_MENTIONS } };
+}
 export const deferEphemeral = () => ({ type: CallbackType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE, data: { flags: EPHEMERAL } });
 export const deferUpdate = () => ({ type: CallbackType.DEFERRED_UPDATE_MESSAGE });
 
@@ -69,6 +81,61 @@ export function lineOptions(lines: IbLine[], defaultId: number | null, byId: Map
       ...(defaultId === l.id ? { default: true } : {}),
     };
   });
+}
+
+/** Canonical slug of Ben's line (display name is "Ben"). */
+export const GFX_LINE_SLUG = "gfx";
+
+export type LinePickKind = "free" | "vip" | "ib";
+export type LinePickAction = "ben" | "xfer" | "sel" | "pg";
+
+export function parseLinePick(customId: string | undefined): { action: LinePickAction; kind: LinePickKind; page?: number } | null {
+  const m = /^uu:lp:(ben|xfer|sel|pg):(free|vip|ib)(?::(\d{1,3}))?$/.exec(customId ?? "");
+  if (!m) return null;
+  const action = m[1] as LinePickAction;
+  const kind = m[2] as LinePickKind;
+  if (action === "pg") {
+    if (m[3] === undefined) return null;
+    return { action, kind, page: Number(m[3]) };
+  }
+  return m[3] === undefined ? { action, kind } : null;
+}
+
+/** Ephemeral IB picker when the list does not fit in a modal select (25-option Discord limit). */
+export function linePicker(x: { kind: LinePickKind; lines: IbLine[]; page: number; defaultLineId: number | null }, mode: "new" | "update" = "new") {
+  const pages = Math.max(1, Math.ceil(x.lines.length / SELECT_MAX));
+  const page = Math.min(Math.max(x.page, 0), pages - 1);
+  const slice = x.lines.slice(page * SELECT_MAX, (page + 1) * SELECT_MAX);
+  const byId = new Map(x.lines.map((l) => [l.id, l]));
+  const gfx = x.lines.find((l) => l.slug === GFX_LINE_SLUG);
+  const buttons: unknown[] = [];
+  if (gfx) buttons.push({ type: ComponentType.BUTTON, style: ButtonStyle.PRIMARY, label: BTN_LINE_BEN, custom_id: `${CID.linePickBen}${x.kind}` });
+  if (x.kind !== "ib") buttons.push({ type: ComponentType.BUTTON, style: ButtonStyle.SECONDARY, label: BTN_LINE_XFER, custom_id: `${CID.linePickXfer}${x.kind}` });
+  const components: unknown[] = [];
+  if (buttons.length) components.push({ type: ComponentType.ACTION_ROW, components: buttons });
+  components.push({
+    type: ComponentType.ACTION_ROW,
+    components: [
+      {
+        type: ComponentType.STRING_SELECT,
+        custom_id: `${CID.linePickSel}${x.kind}`,
+        min_values: 1,
+        max_values: 1,
+        placeholder: MSG.linePickerPlaceholder,
+        options: lineOptions(slice, x.defaultLineId, byId),
+      },
+    ],
+  });
+  if (pages > 1) {
+    const nav: unknown[] = [];
+    if (page > 0) nav.push({ type: ComponentType.BUTTON, style: ButtonStyle.SECONDARY, label: BTN_LINE_PREV, custom_id: `${CID.linePickPage}${x.kind}:${page - 1}` });
+    if (page < pages - 1) nav.push({ type: ComponentType.BUTTON, style: ButtonStyle.SECONDARY, label: BTN_LINE_NEXT, custom_id: `${CID.linePickPage}${x.kind}:${page + 1}` });
+    if (nav.length) components.push({ type: ComponentType.ACTION_ROW, components: nav });
+  }
+  const prompt = x.kind === "ib" ? MSG.linePickerPromptIb : MSG.linePickerPrompt;
+  const content = pages > 1 ? `${prompt} (${page + 1}/${pages})` : prompt;
+  const data = { content, flags: EPHEMERAL, allowed_mentions: NO_MENTIONS, components };
+  return mode === "update" ? { type: CallbackType.UPDATE_MESSAGE, data } : { type: CallbackType.CHANNEL_MESSAGE_WITH_SOURCE, data };
 }
 
 export interface ClientModalInput {
