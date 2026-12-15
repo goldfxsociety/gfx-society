@@ -46,7 +46,7 @@ Every run is capped at 45 subrequests + D1 queries (`src/meter.ts`) and resumes 
 
 ## Storage (D1)
 
-`migrations/0001_init.sql` creates six tables: `ib_lines`, `members`, `applications`, `review_cards`, `decision_logs` and `cron_runs`.
+`migrations/0003_welcome_posts.sql` adds `welcome_posts` (see the auto-welcome section). `migrations/0001_init.sql` creates six tables: `ib_lines`, `members`, `applications`, `review_cards`, `decision_logs` and `cron_runs`.
 
 - **No balances or amounts are ever stored.** VIP only stores `vip_above_min = yes/no`.
 - `accm_ib_email` is shown to admins only.
@@ -89,6 +89,18 @@ Revert:
 npx wrangler d1 export uu-verify-bot --remote --output backups/uu-$(date +%F).sql
 npx wrangler d1 execute DB --remote --file sql/0001_revert.sql
 ```
+
+## #community auto-welcome
+
+After a **first-time Free approval** (the member had neither FREE nor VIP) or an **IB approval of a new, non-client Sub-IB**, the bot posts one welcome
+in `#community` (`COMMUNITY_CHANNEL_ID`). It pings only that member (`allowed_mentions` = that one user, no embeds). Text: `welcomeMessage()` in `src/copy.ts`.
+
+- Never posts for joins, submissions, denials, `member_left`, role-assign failures, VIP upgrades, Black Mamba approvals, a client becoming a Sub-IB, resets, or bot accounts.
+- Runs after the roles, reviewer notice, DM and card cleanup, inside try/catch. A failed post is logged as `[uu-bot] welcome post failed: status N/CODE` (no user id, name or text), is never retried, and never changes the approval.
+- Dedupe: `welcome_posts` (migration `0003_welcome_posts.sql`), keyed by Discord user ID, only user id + status + timestamp. The slot is claimed with insert-if-absent before posting. Rows stay when a member leaves.
+- No backfill: the migration marks members already verified (members tier free/vip or `is_sub_ib`, plus earlier `approved` decision_logs) as `skipped`.
+- Off switches: unset or invalid `COMMUNITY_CHANNEL_ID`, or `WELCOME_ENABLED = "off"`. Manual admin role grants never trigger it (the bot cannot see them).
+- Order for whoever merges: apply 0003, run `sql/0003_verify.sql` (4 × ok), then `wrangler deploy` right after. Anyone the old Worker approves in the gap between apply and deploy is not seeded; re-run the migration file once after deploy (`wrangler d1 execute DB --remote --file migrations/0003_welcome_posts.sql`). It is idempotent (`INSERT OR IGNORE`), so it only adds the missed rows and never overwrites. Revert: `sql/0003_revert.sql`.
 
 ## Server setup (`scripts/setup-server.ts`)
 

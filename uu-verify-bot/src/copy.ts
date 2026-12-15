@@ -285,3 +285,7 @@ export const MSG = {
 /** Posted in #verify when a member's DMs are closed (no details, only a pointer). */
 export const dmFallback = (userId: string) =>
   `<@${userId}> may update sa application mo, pero sarado ang DMs mo. I-type ang /uu-status para makita ang result.`;
+
+/** #community auto-welcome (UU). Exactly this text, both mentions are the approved member. Nothing else is added. */
+export const welcomeMessage = (userId: string) =>
+  `👋 Welcome sa UU, <@${userId}>! 🎉 Intro ka muna dito, saan ka from and gaano ka na katagal nagte-trade? Guys, i-welcome natin si <@${userId}>! 🙌`;

@@ -30,6 +30,7 @@ export const IDS = {
   member: "500000000000000005",
   member2: "500000000000000006",
   outsider: "500000000000000007",
+  community: "400000000000000006",
 };
 
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3, 4]);
@@ -51,6 +52,8 @@ export function config(over: Partial<Config> = {}): Config {
     reviewCategoryId: IDS.reviewCategory,
     coachMikeUserIds: [IDS.coach1, IDS.coach2],
     benUserId: IDS.ben,
+    communityChannelId: null,
+    welcomeEnabled: true,
     maxUploadBytes: 8 * 1024 * 1024,
     publicKey: "00".repeat(32),
     botToken: "test-token-not-real",
@@ -65,6 +68,8 @@ export interface Msg {
   components?: unknown;
   allowed_mentions?: { parse?: string[]; users?: string[] };
   file?: { filename: string; bytes: Uint8Array };
+  /** The full JSON body Discord received (to prove no embeds, exact allowed_mentions). */
+  body?: Record<string, unknown>;
 }
 
 /** In-memory Discord REST + CDN. Records every call. */
@@ -75,6 +80,10 @@ export class FakeDiscord {
   members = new Map<string, string[]>(); // userId -> roles
   dms = new Map<string, string[]>();
   dmClosed = new Set<string>();
+  /** Applicants whose member lookup says user.bot = true. */
+  bots = new Set<string>();
+  /** Channels where Discord answers a message POST with this status (e.g. 403 missing permission, 404 deleted channel). */
+  failPost = new Map<string, number>();
   createdRoles: Array<{ id: string; name: string }> = [];
   createdChannels: Array<{ id: string; name: string; parent_id?: string | null; permission_overwrites: Array<{ id: string; type: number; allow: string; deny: string }> }> = [];
   deletedRoles: string[] = [];
@@ -128,7 +137,9 @@ export class FakeDiscord {
         this.dms.set(dmUser, [...(this.dms.get(dmUser) ?? []), body.content]);
         return json({ id });
       }
-      this.messages.set(id, { id, channelId, content: body.content, components: body.components, allowed_mentions: body.allowed_mentions, file });
+      const failStatus = this.failPost.get(channelId);
+      if (failStatus) return json({ code: failStatus === 404 ? 10003 : 50013 }, failStatus);
+      this.messages.set(id, { id, channelId, content: body.content, components: body.components, allowed_mentions: body.allowed_mentions, file, body });
       return json({ id, attachments: file ? [{ id: this.next(), url: CDN(`card-${id}`), filename: file.filename }] : [] });
     }
     if ((m = /^\/channels\/(\d+)\/messages\/(\d+)$/.exec(path))) {
@@ -144,7 +155,7 @@ export class FakeDiscord {
     }
     if ((m = /^\/guilds\/\d+\/members\/(\d+)$/.exec(path)) && method === "GET") {
       const roles = this.members.get(m[1]!);
-      return roles ? json({ roles: [...roles] }) : json({ code: 10007 }, 404);
+      return roles ? json({ roles: [...roles], user: { id: m[1]!, ...(this.bots.has(m[1]!) ? { bot: true } : {}) } }) : json({ code: 10007 }, 404);
     }
     if ((m = /^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/.exec(path))) {
       const roles = this.members.get(m[1]!);

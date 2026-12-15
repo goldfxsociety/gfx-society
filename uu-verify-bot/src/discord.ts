@@ -1,5 +1,6 @@
 /** Tiny Discord REST client (fetch only). Never logs tokens, webhook tokens, or payload bodies. */
 import type { Meter } from "./meter";
+import type { LookedUpMember } from "./types";
 
 const API = "https://discord.com/api/v10";
 
@@ -157,9 +158,9 @@ export class Discord {
 
   // Members and roles.
   /** null if the user is not (or no longer) in the guild. */
-  async getMember(guildId: string, userId: string): Promise<{ roles: string[] } | null> {
+  async getMember(guildId: string, userId: string): Promise<LookedUpMember | null> {
     try {
-      return await this.request<{ roles: string[] }>("GET", `/guilds/${guildId}/members/${userId}`);
+      return await this.request<LookedUpMember>("GET", `/guilds/${guildId}/members/${userId}`);
     } catch (e) {
       if (e instanceof DiscordError && (e.status === 404 || e.code === DiscordCode.UNKNOWN_MEMBER)) return null;
       throw e;

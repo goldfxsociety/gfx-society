@@ -33,6 +33,8 @@ export function loadConfig(env: Env): Config {
   if (cat && !SNOWFLAKE.test(cat)) bad.push("REVIEW_CATEGORY_ID");
   const ben = (env.BEN_DISCORD_USER_ID ?? "").trim();
   if (ben && !SNOWFLAKE.test(ben)) bad.push("BEN_DISCORD_USER_ID");
+  // Optional. An invalid COMMUNITY_CHANNEL_ID never blocks verification: it just turns the welcome off.
+  const community = (env.COMMUNITY_CHANNEL_ID ?? "").trim();
   if (!env.DISCORD_BOT_TOKEN) bad.push("DISCORD_BOT_TOKEN");
   if (!env.DISCORD_PUBLIC_KEY || !/^[0-9a-fA-F]{64}$/.test(env.DISCORD_PUBLIC_KEY)) bad.push("DISCORD_PUBLIC_KEY");
   if (!env.DB) bad.push("DB");
@@ -53,6 +55,8 @@ export function loadConfig(env: Env): Config {
     reviewCategoryId: cat || null,
     coachMikeUserIds,
     benUserId: (env.BEN_DISCORD_USER_ID ?? "").trim() || null,
+    communityChannelId: SNOWFLAKE.test(community) ? community : null,
+    welcomeEnabled: (env.WELCOME_ENABLED ?? "").trim().toLowerCase() !== "off",
     maxUploadBytes: Number.isFinite(max) && max > 0 ? max : 8 * 1024 * 1024,
     publicKey: env.DISCORD_PUBLIC_KEY,
     botToken: env.DISCORD_BOT_TOKEN,
