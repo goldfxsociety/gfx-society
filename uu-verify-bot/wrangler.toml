@@ -49,5 +49,9 @@ REVIEW_CATEGORY_ID = ""
 COACH_MIKE_DISCORD_USER_IDS = "1317701669768925188,1417055027121619004"
 # Ben (GFX line owner; gets Admin / Mod at setup).
 BEN_DISCORD_USER_ID = "502826848812531712"
+# #community auto-welcome after a first-time Free approval or a new non-client Sub-IB. Needs migration 0003 applied first.
+# COMMUNITY_CHANNEL_ID unset or invalid = welcome off. WELCOME_ENABLED = "off" switches it off without a code change (default on).
+COMMUNITY_CHANNEL_ID = "1573963862590361680"
+WELCOME_ENABLED = "on"
 # Max screenshot size in bytes (also capped by Discord's attachment_size_limit). 8 MiB.
 MAX_UPLOAD_BYTES = "8388608"

@@ -19,6 +19,10 @@ export interface Env {
   COACH_MIKE_DISCORD_USER_IDS: string;
   BEN_DISCORD_USER_ID?: string;
   MAX_UPLOAD_BYTES?: string;
+  /** Optional: #community channel id for the auto-welcome. Unset or invalid = welcome off. */
+  COMMUNITY_CHANNEL_ID?: string;
+  /** Optional: "off" switches the auto-welcome off without a code change. Anything else = on. */
+  WELCOME_ENABLED?: string;
   /** secret */
   DISCORD_PUBLIC_KEY: string;
   /** secret */
@@ -41,6 +45,10 @@ export interface Config {
   coachMikeUserIds: string[];
   /** Ben's Discord user id — fallback reviewer when a BM applicant has no referring IB. */
   benUserId: string | null;
+  /** #community channel for the auto-welcome. null = welcome off (unset or invalid id). */
+  communityChannelId: string | null;
+  /** WELCOME_ENABLED !== "off". */
+  welcomeEnabled: boolean;
   maxUploadBytes: number;
   publicKey: string;
   botToken: string;
@@ -86,6 +94,12 @@ export interface DiscordUser {
   username?: string;
   global_name?: string | null;
   bot?: boolean;
+}
+
+/** What the Discord member lookup keeps: roles, plus the bot flag so a bot account is never welcomed. */
+export interface LookedUpMember {
+  roles: string[];
+  user?: { bot?: boolean };
 }
 
 export interface GuildMember {

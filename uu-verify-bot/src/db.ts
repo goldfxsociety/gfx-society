@@ -98,6 +98,15 @@ export class Db {
     return r.meta?.changes ?? 0;
   }
 
+  // ── #community auto-welcome (welcome_posts, migration 0003) ─────────────
+  /** Atomic insert-if-absent. true = this call owns the one welcome for the member; false = a row already exists (skip). */
+  async claimWelcome(userId: string, nowIso: string): Promise<boolean> {
+    return (await this.run("INSERT OR IGNORE INTO welcome_posts (discord_user_id, status, updated_at) VALUES (?, 'claimed', ?)", userId, nowIso)) === 1;
+  }
+  async finishWelcome(userId: string, status: "posted" | "failed", nowIso: string): Promise<void> {
+    await this.run("UPDATE welcome_posts SET status = ?, updated_at = ? WHERE discord_user_id = ? AND status = 'claimed'", status, nowIso, userId);
+  }
+
   // ── IB lines ─────────────────────────────────────────────────────────────
   activeLines(): Promise<IbLine[]> {
     return this.all<IbLine>("SELECT * FROM ib_lines WHERE active = 1 ORDER BY display_name COLLATE NOCASE, id");

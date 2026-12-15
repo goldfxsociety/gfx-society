@@ -14,6 +14,7 @@ import {
 } from "./copy";
 import { parseFlags } from "./db";
 import { type Deps, isAdmin, log } from "./deps";
+import { welcomeNewMember } from "./welcome";
 import { NO_MENTIONS, denyCodesFor } from "./payloads";
 import { reviewChannelOverwrites, slugify } from "./perms";
 import { type Application, EPHEMERAL, type IbLine, type Interaction } from "./types";
@@ -202,6 +203,8 @@ async function approveClient(i: Interaction, chk: Extract<ReviewerCheck, { ok: t
     ].filter(Boolean)),
   );
   await deleteCard(deps, won);
+  // First-time Free only: a VIP approval is an upgrade, and anyone who already had FREE or VIP is not new.
+  if (app.type === "free" && !hadFree && !gm.roles.includes(cfg.vipRoleId)) await welcomeNewMember(deps, app.applicant_discord_id, { isBot: gm.user?.bot === true });
 }
 
 
@@ -325,6 +328,8 @@ async function approveIb(i: Interaction, chk: Extract<ReviewerCheck, { ok: true 
     logLine("APPROVED IB · new line", app, actorId, [`line ${name} (#review-${slug}, <#${channelId}>)`, `upline ${upline.display_name}`, fromClient ? "from client" : "new IB", dmOk ? "" : "DM closed"].filter(Boolean)),
   );
   await deleteCard(deps, won);
+  // A client who becomes a Sub-IB already had access: no welcome.
+  if (!fromClient) await welcomeNewMember(deps, app.applicant_discord_id, { isBot: gm.user?.bot === true });
 }
 
 export async function runDeny(i: Interaction, chk: Extract<ReviewerCheck, { ok: true }>, code: string, note: string, deps: Deps): Promise<void> {
